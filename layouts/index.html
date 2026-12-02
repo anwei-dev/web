@@ -1,0 +1,1 @@
+{{ define "main" }}<h1>{{ .Site.Title }}</h1>{{ range .Site.RegularPages }}<p><a href="{{ .RelPermalink }}">{{ .Title }}</a></p>{{ else }}<p>暂时还没有文章。</p>{{ end }}{{ end }}
