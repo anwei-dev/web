@@ -5,10 +5,8 @@
 <div class="stage-copy"><p class="eyebrow"><b></b> 数字雕塑展 <span>/</span> VOL. 01</p><h1>光的<br><i>拓扑</i><span>.</span></h1>
 <p class="lead">一束光穿过六种曲面。<br>在弯折、交叠与回旋之间，寻找它的形状。</p>
 <a class="cta" href="#collection">进入藏品室 <span>↓</span></a></div>
-<div class="sculpture"><img id="hero-image" width="1500" height="1500" src="/plates/knot-01.webp" alt="铜色回环数字雕塑" fetchpriority="high"></div>
+{{ partial "sculpture.html" (dict "work" (.Site.GetPage "/works/knot-01") "featured" true) }}
 <canvas id="dust" aria-hidden="true"></canvas>
-<div class="hero-controls"><a id="hero-link" href="/works/knot-01/"><small>当前展品</small><strong id="hero-name">回环 · 铜烬</strong></a>
-<div class="switches" aria-label="切换展品">{{ range slice "knot-01" "shell-03" "orbit-06" }}{{ $p := $.Site.GetPage (printf "/works/%s" .) }}<button data-plate="{{ . }}" data-title="{{ $p.Title }}" data-url="{{ $p.RelPermalink }}" aria-label="展示{{ $p.Title }}" aria-pressed="{{ if eq . "knot-01" }}true{{ else }}false{{ end }}"></button>{{ end }}</div></div>
 </div></section>
 <section class="collection wrap" id="collection"><div class="section-title"><div><p class="eyebrow">THE COLLECTION</p><h2>藏品室</h2></div><p class="count" aria-live="polite"><strong id="count">{{ len $works }}</strong> 件作品</p></div>
 <div class="filters" aria-label="按系列筛选">{{ range slice "全部" "回环" "潮汐" "薄壳" "双生" "褶曲" "轨道" }}<button data-series="{{ . }}" aria-pressed="{{ if eq . "全部" }}true{{ else }}false{{ end }}">{{ . }}</button>{{ end }}</div>

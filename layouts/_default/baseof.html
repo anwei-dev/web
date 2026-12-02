@@ -2,7 +2,12 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#161719">
 <title>{{ if not .IsHome }}{{ .Title }} · {{ end }}余光场 Afterlight</title>
-<link rel="stylesheet" href="/museum.css"><script defer src="/museum.js"></script>
+{{ $style := resources.Get "museum.css" | minify | fingerprint }}
+<link rel="stylesheet" href="{{ $style.RelPermalink }}">
+{{ if or .IsHome (eq .Section "works") }}
+{{ $script := resources.Get "js/museum.js" | js.Build (dict "targetPath" "js/museum.js" "minify" true "target" "es2018") | fingerprint }}
+<script defer src="{{ $script.RelPermalink }}"></script>
+{{ end }}
 </head><body>
 <a class="skip" href="#main">跳至内容</a>
 <header class="nav"><div class="wrap nav-inner"><a class="brand" href="/"><i aria-hidden="true"></i>余光场 <em>Afterlight</em></a>
