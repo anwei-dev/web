@@ -1,5 +1,4 @@
 baseURL = "/"
-relativeURLs = true
 languageCode = "zh-CN"
-title = "林间来信"
-disableKinds = ["RSS", "sitemap", "taxonomy", "term"]
+title = "余光场"
+disableKinds = ["RSS", "sitemap", "taxonomy", "term", "section"]

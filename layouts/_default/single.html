@@ -1,1 +1,6 @@
-{{ define "main" }}<article class="essay"><a class="back" href="/#reading">← 返回随笔</a><p class="kicker">{{ .Params.genre }}</p><h1>{{ .Title }}</h1>{{ .Content }}</article>{{ end }}
+{{ define "main" }}
+{{ if eq .Section "works" }}
+<div class="wrap detail"><a class="back" href="/#collection">← 藏品室</a><div class="object"><a class="full" href="/plates/{{ .Params.plate }}.webp" aria-label="打开完整尺寸作品"><img src="/plates/{{ .Params.plate }}.webp" alt="{{ .Title }}"></a><article><p class="eyebrow">{{ .Params.family }} / {{ .Params.number }}</p><h1>{{ .Title }}</h1>{{ .Content }}<dl><dt>系列</dt><dd>{{ .Params.series }}</dd><dt>表面色</dt><dd>{{ .Params.finish }}</dd><dt>媒介</dt><dd>程序化数字雕塑</dd></dl>
+{{ with .NextInSection }}<a class="textlink" href="{{ .RelPermalink }}">继续观展 · {{ .Title }} ↗</a>{{ else }}<a class="textlink" href="/#collection">浏览全部藏品 ↗</a>{{ end }}</article></div></div>
+{{ else }}<article class="essay wrap"><a class="back" href="/#notes">← 展厅手记</a><p class="eyebrow">{{ .Params.genre }}</p><h1>{{ .Title }}</h1><p class="deck">{{ .Description }}</p>{{ .Content }}</article>{{ end }}
+{{ end }}

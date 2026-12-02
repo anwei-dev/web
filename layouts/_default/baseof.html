@@ -1,12 +1,11 @@
-<!doctype html>
-<html lang="zh-CN">
-<head>
+<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ if not .IsHome }}{{ .Title }} · {{ end }}林间来信</title>
-<link rel="stylesheet" href="/journal.css">
-</head>
-<body>
-<header><a class="brand" href="/">林间来信</a><nav aria-label="主导航"><a href="/#photo">摄影</a><a href="/#reading">随笔</a></nav></header>
-<main>{{ block "main" . }}{{ end }}</main>
-<footer><a href="/">林间来信</a><span>摄影与文字</span></footer>
-</body></html>
+<meta name="theme-color" content="#161719">
+<title>{{ if not .IsHome }}{{ .Title }} · {{ end }}余光场 Afterlight</title>
+<link rel="stylesheet" href="/museum.css"><script defer src="/museum.js"></script>
+</head><body>
+<a class="skip" href="#main">跳至内容</a>
+<header class="nav"><div class="wrap nav-inner"><a class="brand" href="/"><i aria-hidden="true"></i>余光场 <em>Afterlight</em></a>
+<nav aria-label="主导航"><a href="/#collection">藏品</a><a href="/#notes">手记</a></nav></div></header>
+<main id="main">{{ block "main" . }}{{ end }}</main>
+<footer class="wrap"><a class="brand" href="/">余光场 <em>Afterlight</em></a><a href="#main">回到顶部 ↑</a></footer></body></html>
