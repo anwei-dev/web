@@ -24,15 +24,16 @@ function dustPainter(canvas) {
     canvas.width = canvas.clientWidth;
     canvas.height = canvas.clientHeight;
   }).observe(canvas);
-  return time => {
+  return (time, light) => {
     const {width, height} = canvas;
     if (!height) return;
     ctx.clearRect(0, 0, width, height);
+    const tint = light ? '145,95,63' : '248,194,146';
     for (const point of motes) {
       const x = point.x * width + Math.sin(time * .23 + point.y * 15) * 12;
       const y = height - (point.y * height + time * point.speed * 5) % height;
       const alpha = .23 + .2 * Math.sin(time * .5 + point.y * 18);
-      ctx.fillStyle = 'rgba(248,194,146,' + alpha + ')';
+      ctx.fillStyle = 'rgba(' + tint + ',' + alpha + ')';
       ctx.beginPath();
       ctx.arc(x, y, point.speed, 0, Math.PI * 2);
       ctx.fill();

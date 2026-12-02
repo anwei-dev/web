@@ -1,7 +1,9 @@
 <!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#161719">
+<meta name="theme-color" content="#f7f5ef">
 <title>{{ if not .IsHome }}{{ .Title }} · {{ end }}余光场 Afterlight</title>
+{{ $theme := resources.Get "js/theme.js" | minify }}
+<script>{{ $theme.Content | safeJS }}</script>
 {{ $style := resources.Get "museum.css" | minify | fingerprint }}
 <link rel="stylesheet" href="{{ $style.RelPermalink }}">
 {{ if or .IsHome (eq .Section "works") }}
@@ -11,6 +13,7 @@
 </head><body>
 <a class="skip" href="#main">跳至内容</a>
 <header class="nav"><div class="wrap nav-inner"><a class="brand" href="/"><i aria-hidden="true"></i>余光场 <em>Afterlight</em></a>
-<nav aria-label="主导航"><a href="/#collection">藏品</a><a href="/#notes">手记</a></nav></div></header>
+<nav aria-label="主导航"><a href="/#collection">藏品</a><a href="/#notes">手记</a>
+<button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换到深色主题" hidden><i aria-hidden="true"></i><span class="theme-label">深色</span></button></nav></div></header>
 <main id="main">{{ block "main" . }}{{ end }}</main>
 <footer class="wrap"><a class="brand" href="/">余光场 <em>Afterlight</em></a><a href="#main">回到顶部 ↑</a></footer></body></html>

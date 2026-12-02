@@ -2,3 +2,6 @@ baseURL = "/"
 languageCode = "zh-CN"
 title = "余光场"
 disableKinds = ["RSS", "sitemap", "taxonomy", "term", "section"]
+
+[params]
+  plateRevision = 2

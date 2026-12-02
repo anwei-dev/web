@@ -1,17 +1,13 @@
 {{ $work := .work }}
 <figure class="viewer {{ if .featured }}sculpture{{ else }}object-viewer{{ end }}" data-sculpture="{{ $work.Params.plate }}">
   <div class="model-stage">
-    <img class="model-poster" src="/plates/{{ $work.Params.plate }}-sm.webp"
-         width="460" height="460" alt="{{ $work.Title }}" fetchpriority="high">
+    <img class="model-poster" src="/plates/{{ $work.Params.plate }}-sm.webp?v={{ site.Params.plateRevision }}"
+         width="576" height="576" alt="{{ $work.Title }}" fetchpriority="high">
     <canvas class="model-surface" role="group" tabindex="0" hidden
             aria-label="{{ $work.Title }}，交互三维雕塑。拖动或使用方向键旋转，Home 键复位。"></canvas>
     <span class="model-hint" hidden>拖动旋转</span>
   </div>
   <figcaption class="viewer-bar">
-    <div class="model-tools" hidden>
-      <button type="button" data-flow>暂停流动</button>
-      <button type="button" data-reset>复位视角</button>
-    </div>
     {{ if .featured }}
     <div class="hero-controls">
       <a id="hero-link" href="{{ $work.RelPermalink }}"><small>当前展品</small><strong id="hero-name">{{ $work.Title }}</strong></a>
@@ -24,7 +20,7 @@
       </div>
     </div>
     {{ else }}
-    <a class="still-link" href="/plates/{{ $work.Params.plate }}.webp">高清静帧 ↗</a>
+    <a class="still-link" href="/plates/{{ $work.Params.plate }}.webp?v={{ site.Params.plateRevision }}">高清静帧 ↗</a>
     {{ end }}
   </figcaption>
 </figure>

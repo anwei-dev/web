@@ -9,13 +9,23 @@ const profiles = {
   orbit: { turns: 3, lobes: 2, depth: .37, waves: 2, height: .64, width: .20, thickness: .17, twist: 1, roll: .31 }
 };
 const finishes = [0xec773d, 0xb3c8b7, 0xa2a3df, 0xd5ae60, 0xe0b6a6, 0x88b6c8, 0xd2cf81, 0xbc898f];
-const rings = 192;
-const sides = 36;
+const rings = 384;
+const sides = 64;
 const tau = Math.PI * 2;
-const stride = 6;
+export const vertexStride = 9;
 
-export function makeIndices() {
+// Neighbouring sections of the closed ribbon enter the morph at different times.
+// Store the derivative too, so specular highlights follow the intermediate surface.
+export const blendWindow = .78;
+const sweep = Array.from({length: rings}, (_, i) => {
+  const u = tau * i / rings;
+  const amplitude = (1 - blendWindow) / 2;
+  return [amplitude * (1 - Math.cos(u)), amplitude * Math.sin(u)];
+});
+
+export function makeTopology() {
   const indices = new Uint16Array(rings * sides * 6);
+  const delays = new Float32Array(rings * sides * 2);
   let offset = 0;
   for (let ring = 0; ring < rings; ring++) {
     const nextRing = (ring + 1) % rings;
@@ -27,34 +37,63 @@ export function makeIndices() {
       const d = nextRing * sides + nextSide;
       indices.set([a, c, b, c, d, b], offset);
       offset += 6;
+      delays.set(sweep[ring], a * 2);
     }
   }
-  return indices;
+  return {indices, delays};
 }
 
-function fillNormals(vertices) {
+function fillTangents(vertices) {
+  const alongScale = rings / (2 * tau);
+  const aroundScale = sides / (2 * tau);
   for (let ring = 0; ring < rings; ring++) {
     for (let side = 0; side < sides; side++) {
-      const ahead = (((ring + 1) % rings) * sides + side) * stride;
-      const behind = (((ring + rings - 1) % rings) * sides + side) * stride;
-      const right = (ring * sides + (side + 1) % sides) * stride;
-      const left = (ring * sides + (side + sides - 1) % sides) * stride;
-      const ux = vertices[ahead] - vertices[behind];
-      const uy = vertices[ahead + 1] - vertices[behind + 1];
-      const uz = vertices[ahead + 2] - vertices[behind + 2];
-      const vx = vertices[right] - vertices[left];
-      const vy = vertices[right + 1] - vertices[left + 1];
-      const vz = vertices[right + 2] - vertices[left + 2];
-      const nx = vy * uz - vz * uy;
-      const ny = vz * ux - vx * uz;
-      const nz = vx * uy - vy * ux;
-      const length = Math.hypot(nx, ny, nz);
-      const offset = (ring * sides + side) * stride + 3;
-      vertices[offset] = nx / length;
-      vertices[offset + 1] = ny / length;
-      vertices[offset + 2] = nz / length;
+      const ahead = (((ring + 1) % rings) * sides + side) * vertexStride;
+      const behind = (((ring + rings - 1) % rings) * sides + side) * vertexStride;
+      const right = (ring * sides + (side + 1) % sides) * vertexStride;
+      const left = (ring * sides + (side + sides - 1) % sides) * vertexStride;
+      const offset = (ring * sides + side) * vertexStride;
+      for (let axis = 0; axis < 3; axis++) {
+        vertices[offset + 3 + axis] = (vertices[ahead + axis] - vertices[behind + axis]) * alongScale;
+        vertices[offset + 6 + axis] = (vertices[right + axis] - vertices[left + axis]) * aroundScale;
+      }
     }
   }
+}
+
+export function smoothProgress(t) {
+  return t * t * (3 - 2 * t);
+}
+
+// Only used when a visitor picks another plate during an unfinished morph.
+// Capture the on-screen shape and its tangents before retargeting the GPU.
+export function sampleMorph(from, to, progress) {
+  if (progress <= 0) return from;
+  if (progress >= 1) return to;
+  const vertices = new Float32Array(from.vertices.length);
+  for (let ring = 0; ring < rings; ring++) {
+    const [delay, derivative] = sweep[ring];
+    const t = Math.max(0, Math.min(1, (progress - delay) / blendWindow));
+    const weight = smoothProgress(t);
+    const slope = -6 * t * (1 - t) * derivative / blendWindow;
+    for (let side = 0; side < sides; side++) {
+      const offset = (ring * sides + side) * vertexStride;
+      for (let k = 0; k < vertexStride; k++) {
+        const i = offset + k;
+        vertices[i] = from.vertices[i] + weight * (to.vertices[i] - from.vertices[i]);
+      }
+      for (let axis = 0; axis < 3; axis++) {
+        const i = offset + axis;
+        vertices[i + 3] += slope * (to.vertices[i] - from.vertices[i]);
+      }
+    }
+  }
+  const weight = smoothProgress(progress);
+  return {
+    vertices,
+    scale: from.scale + weight * (to.scale - from.scale),
+    color: from.color.map((value, i) => value + weight * (to.color[i] - value))
+  };
 }
 
 export function makeMesh(plate) {
@@ -64,7 +103,11 @@ export function makeMesh(plate) {
   if (!p || !Number.isInteger(variant) || variant < 0 || variant >= finishes.length) {
     throw new Error('Unknown sculpture: ' + plate);
   }
-  const vertices = new Float32Array(rings * sides * stride);
+  const vertices = new Float32Array(rings * sides * vertexStride);
+  const tilt = .53 + variant * .055;
+  const roll = p.roll + variant * .12;
+  const ct = Math.cos(tilt), st = Math.sin(tilt);
+  const cr = Math.cos(roll), sr = Math.sin(roll);
   let radius = 0;
   for (let ring = 0; ring < rings; ring++) {
     const u = tau * ring / rings + variant * .11;
@@ -96,21 +139,19 @@ export function makeMesh(plate) {
       const px = r * x + nx * n + bx * b;
       const py = r * y + ny * n + by * b;
       const pz = z + bz * b;
-      const offset = (ring * sides + side) * stride;
-      vertices[offset] = px;
-      vertices[offset + 1] = py;
-      vertices[offset + 2] = pz;
+      const offset = (ring * sides + side) * vertexStride;
+      const tiltedY = ct * py - st * pz;
+      vertices[offset] = cr * px - sr * tiltedY;
+      vertices[offset + 1] = sr * px + cr * tiltedY;
+      vertices[offset + 2] = st * py + ct * pz;
       radius = Math.max(radius, Math.hypot(px, py, pz));
     }
   }
-  fillNormals(vertices);
+  fillTangents(vertices);
   const rgb = finishes[variant];
-  const tilt = .53 + variant * .055;
-  const roll = p.roll + variant * .12;
   return {
     vertices,
-    radius,
-    color: [(rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255],
-    rest: [Math.cos(tilt), Math.sin(tilt), Math.cos(roll), Math.sin(roll)]
+    scale: .94 / (radius + .12),
+    color: [(rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255]
   };
 }
