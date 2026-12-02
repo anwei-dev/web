@@ -23,6 +23,8 @@ const rings = 384;
 const sides = 64;
 const tau = Math.PI * 2;
 export const vertexStride = 9;
+const circleX = Float64Array.from({length: sides}, (_, i) => Math.cos(tau * i / sides));
+const circleY = Float64Array.from({length: sides}, (_, i) => Math.sin(tau * i / sides));
 
 // Neighbouring sections of the closed ribbon enter the morph at different times.
 // Store the derivative too, so specular highlights follow the intermediate surface.
@@ -33,24 +35,40 @@ const sweep = Array.from({length: rings}, (_, i) => {
   return [amplitude * (1 - Math.cos(u)), amplitude * Math.sin(u)];
 });
 
-export function makeTopology() {
-  const indices = new Uint16Array(rings * sides * 6);
+export function makeDelays() {
   const delays = new Float32Array(rings * sides * 2);
-  let offset = 0;
   for (let ring = 0; ring < rings; ring++) {
-    const nextRing = (ring + 1) % rings;
+    const [delay, slope] = sweep[ring];
     for (let side = 0; side < sides; side++) {
-      const nextSide = (side + 1) % sides;
+      const i = (ring * sides + side) * 2;
+      delays[i] = delay;
+      delays[i + 1] = slope;
+    }
+  }
+  return delays;
+}
+
+// Each detail level samples the same surface, including its original smooth normals.
+export function makeIndices(ringStep, sideStep) {
+  const indices = new Uint16Array((rings / ringStep) * (sides / sideStep) * 6);
+  let offset = 0;
+  for (let ring = 0; ring < rings; ring += ringStep) {
+    const nextRing = (ring + ringStep) % rings;
+    for (let side = 0; side < sides; side += sideStep) {
+      const nextSide = (side + sideStep) % sides;
       const a = ring * sides + side;
       const b = nextRing * sides + side;
       const c = ring * sides + nextSide;
       const d = nextRing * sides + nextSide;
-      indices.set([a, c, b, c, d, b], offset);
-      offset += 6;
-      delays.set(sweep[ring], a * 2);
+      indices[offset++] = a;
+      indices[offset++] = c;
+      indices[offset++] = b;
+      indices[offset++] = c;
+      indices[offset++] = d;
+      indices[offset++] = b;
     }
   }
-  return {indices, delays};
+  return indices;
 }
 
 function fillTangents(vertices) {
@@ -123,7 +141,7 @@ export function makeMesh(plate) {
   const area = Math.PI * p.width * p.thickness;
   const sectionRadiusSquared = (p.width ** 2 + p.thickness ** 2) / 4;
   let shapeInertia = 0;
-  let radius = 0;
+  let maxRadiusSquared = 0;
   for (let ring = 0; ring < rings; ring++) {
     const u = tau * ring / rings + variant * .11;
     const x = Math.cos(p.turns * u);
@@ -148,9 +166,8 @@ export function makeMesh(plate) {
     const cosTwist = Math.cos(twist);
     const sinTwist = Math.sin(twist);
     for (let side = 0; side < sides; side++) {
-      const v = tau * side / sides;
-      const across = p.width * Math.cos(v);
-      const through = p.thickness * Math.sin(v);
+      const across = p.width * circleX[side];
+      const through = p.thickness * circleY[side];
       const n = across * cosTwist - through * sinTwist;
       const b = across * sinTwist + through * cosTwist;
       const px = r * x + nx * n + bx * b;
@@ -161,7 +178,7 @@ export function makeMesh(plate) {
       vertices[offset] = cr * px - sr * tiltedY;
       vertices[offset + 1] = sr * px + cr * tiltedY;
       vertices[offset + 2] = st * py + ct * pz;
-      radius = Math.max(radius, Math.hypot(px, py, pz));
+      maxRadiusSquared = Math.max(maxRadiusSquared, px * px + py * py + pz * pz);
     }
   }
   fillTangents(vertices);
@@ -170,7 +187,7 @@ export function makeMesh(plate) {
   return {
     vertices,
     inertia: .9 * material.inertia + .1 * shapeInertia,
-    scale: .94 / (radius + .12),
+    scale: .94 / (Math.sqrt(maxRadiusSquared) + .12),
     color: [(rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255]
   };
 }

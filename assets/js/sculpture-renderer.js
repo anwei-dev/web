@@ -1,6 +1,12 @@
-import { blendWindow, makeMesh, makeTopology, sampleMorph, smoothProgress, vertexStride } from './sculpture-mesh.js';
+import { blendWindow, makeDelays, makeIndices, makeMesh, sampleMorph, smoothProgress, vertexStride } from './sculpture-mesh.js';
 
 export const morphSeconds = 3.4;
+export const detailLevels = [
+  {ringStep: 4, sideStep: 2, density: .9, maxEdge: 600},
+  {ringStep: 2, sideStep: 2, density: 1.35, maxEdge: 900},
+  {ringStep: 2, sideStep: 1, density: 1.8, maxEdge: 1280},
+  {ringStep: 1, sideStep: 1, density: 2.5, maxEdge: 1680}
+];
 const vertexSource = `
   precision highp float;
   attribute vec3 sourcePoint, sourceAlong, sourceAround;
@@ -95,11 +101,6 @@ function compile(gl, type, source) {
   const shader = gl.createShader(type);
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    const message = gl.getShaderInfoLog(shader);
-    gl.deleteShader(shader);
-    throw new Error(message);
-  }
   return shader;
 }
 
@@ -110,38 +111,51 @@ export function createRenderer(gl) {
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
   gl.linkProgram(program);
-  gl.deleteShader(vertex);
-  gl.deleteShader(fragment);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    const message = gl.getProgramInfoLog(program);
+    const message = [
+      gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment)
+    ].filter(Boolean).join('\n');
+    gl.deleteShader(vertex);
+    gl.deleteShader(fragment);
     gl.deleteProgram(program);
     throw new Error(message);
   }
+  gl.deleteShader(vertex);
+  gl.deleteShader(fragment);
   gl.useProgram(program);
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0, 0, 0, 0);
 
-  function meshBuffer(prefix) {
-    const buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    for (const [i, suffix] of ['Point', 'Along', 'Around'].entries()) {
+  function meshAttributes(prefix) {
+    return ['Point', 'Along', 'Around'].map(suffix => {
       const location = gl.getAttribLocation(program, prefix + suffix);
       gl.enableVertexAttribArray(location);
+      return location;
+    });
+  }
+  function bindMesh(locations, buffer) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    for (const [i, location] of locations.entries()) {
       gl.vertexAttribPointer(location, 3, gl.FLOAT, false, vertexStride * 4, i * 12);
     }
-    return buffer;
   }
-  const sourceBuffer = meshBuffer('source');
-  const targetBuffer = meshBuffer('target');
-  const {indices, delays} = makeTopology();
+  const sourceLocations = meshAttributes('source');
+  const targetLocations = meshAttributes('target');
+  let sourceBuffer = gl.createBuffer();
+  let targetBuffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, delays, gl.STATIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, makeDelays(), gl.STATIC_DRAW);
   const sweepLocation = gl.getAttribLocation(program, 'sweep');
   gl.enableVertexAttribArray(sweepLocation);
   gl.vertexAttribPointer(sweepLocation, 2, gl.FLOAT, false, 0, 0);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
-  const count = indices.length;
+  const topologies = detailLevels.map(({ringStep, sideStep}) => {
+    const buffer = gl.createBuffer();
+    const indices = makeIndices(ringStep, sideStep);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    return {buffer, count: indices.length};
+  });
+  let count = 0, fitX = 1, fitY = 1;
   const uniform = {};
   for (const name of ['phase', 'orbit', 'fit', 'metal', 'progress', 'daylight']) {
     uniform[name] = gl.getUniformLocation(program, name);
@@ -154,27 +168,39 @@ export function createRenderer(gl) {
     get inertia() {
       return source.inertia + (target.inertia - source.inertia) * smoothProgress(progress);
     },
-    setPlate(plate, animate = false) {
-      const next = plate === targetPlate ? target : makeMesh(plate);
+    resize(detail) {
+      const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
+      const smaller = Math.min(width, height);
+      fitX = smaller / width;
+      fitY = smaller / height;
+      gl.viewport(0, 0, width, height);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, topologies[detail].buffer);
+      count = topologies[detail].count;
+    },
+    setPlate(plate, animate = false, prepared = null) {
+      const next = plate === targetPlate ? target : prepared || makeMesh(plate);
       targetPlate = plate;
       const morph = animate && target;
       source = morph ? sampleMorph(source, target, progress) : next;
+      if (morph) {
+        // The last target is already resident. Only an interrupted blend needs a new source upload.
+        [sourceBuffer, targetBuffer] = [targetBuffer, sourceBuffer];
+        bindMesh(sourceLocations, sourceBuffer);
+        if (source !== target) gl.bufferData(gl.ARRAY_BUFFER, source.vertices, gl.DYNAMIC_DRAW);
+      } else {
+        bindMesh(sourceLocations, targetBuffer);
+      }
+      bindMesh(targetLocations, targetBuffer);
+      if (morph || next !== target) gl.bufferData(gl.ARRAY_BUFFER, next.vertices, gl.DYNAMIC_DRAW);
       target = next;
       progress = morph ? 0 : 1;
-      gl.bindBuffer(gl.ARRAY_BUFFER, sourceBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, source.vertices, gl.DYNAMIC_DRAW);
-      gl.bindBuffer(gl.ARRAY_BUFFER, targetBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, target.vertices, gl.DYNAMIC_DRAW);
     },
     draw(time, rotation, step, daylight) {
       progress = Math.min(1, progress + step / morphSeconds);
       const mix = smoothProgress(progress);
       const scale = source.scale + (target.scale - source.scale) * mix;
-      const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
-      const smaller = Math.min(width, height);
-      gl.viewport(0, 0, width, height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.uniform2f(uniform.fit, scale * smaller / width, scale * smaller / height);
+      gl.uniform2f(uniform.fit, scale * fitX, scale * fitY);
       gl.uniform1f(uniform.phase, (time * .62) % (2 * Math.PI));
       gl.uniform4fv(uniform.orbit, rotation);
       gl.uniform1f(uniform.progress, progress);

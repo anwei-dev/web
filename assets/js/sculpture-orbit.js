@@ -100,8 +100,4 @@ export class SculptureOrbit {
     this.speed = 0;
     this.drag = null;
   }
-
-  get coasting() {
-    return this.handled && this.speed > minimumCoastSpeed + .06;
-  }
 }

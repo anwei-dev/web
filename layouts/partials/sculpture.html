@@ -1,5 +1,6 @@
 {{ $work := .work }}
-<figure class="viewer {{ if .featured }}sculpture{{ else }}object-viewer{{ end }}" data-sculpture="{{ $work.Params.plate }}">
+<figure class="viewer {{ if .featured }}sculpture{{ else }}object-viewer{{ end }}" data-sculpture="{{ $work.Params.plate }}"
+  {{ if .featured }}{{ $worker := resources.Get "js/sculpture-worker.js" | js.Build (dict "targetPath" "js/sculpture-worker.js" "minify" true "target" "es2018") | fingerprint }}data-mesh-worker="{{ $worker.RelPermalink }}"{{ end }}>
   <div class="model-stage">
     <img class="model-poster" src="/plates/{{ $work.Params.plate }}-sm.webp?v={{ site.Params.plateRevision }}"
          width="576" height="576" alt="{{ $work.Title }}" fetchpriority="high" draggable="false">
