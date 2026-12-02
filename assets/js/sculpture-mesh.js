@@ -8,7 +8,17 @@ const profiles = {
   fold:  { turns: 1, lobes: 4, depth: .14, waves: 4, height: .55, width: .49, thickness: .12, twist: 2, roll: .15 },
   orbit: { turns: 3, lobes: 2, depth: .37, waves: 2, height: .64, width: .20, thickness: .17, twist: 1, roll: .31 }
 };
-const finishes = [0xec773d, 0xb3c8b7, 0xa2a3df, 0xd5ae60, 0xe0b6a6, 0x88b6c8, 0xd2cf81, 0xbc898f];
+// Relative heft for the eight gallery finishes, in plate-number order.
+const finishes = [
+  { color: 0xec773d, inertia: 3.75 }, // 铜烬
+  { color: 0xb3c8b7, inertia: 1.35 }, // 雾杉
+  { color: 0xa2a3df, inertia: 2.80 }, // 暮蓝
+  { color: 0xd5ae60, inertia: 4.60 }, // 砂金
+  { color: 0xe0b6a6, inertia: 2.05 }, // 贝粉
+  { color: 0x88b6c8, inertia: 1.70 }, // 冰湾
+  { color: 0xd2cf81, inertia: 1.00 }, // 麦芒
+  { color: 0xbc898f, inertia: 2.40 }  // 酒渍
+];
 const rings = 384;
 const sides = 64;
 const tau = Math.PI * 2;
@@ -112,7 +122,7 @@ export function makeMesh(plate) {
   // Estimate the mean moment of inertia about the three axes of a uniform-density tube.
   const area = Math.PI * p.width * p.thickness;
   const sectionRadiusSquared = (p.width ** 2 + p.thickness ** 2) / 4;
-  let inertia = 0;
+  let shapeInertia = 0;
   let radius = 0;
   for (let ring = 0; ring < rings; ring++) {
     const u = tau * ring / rings + variant * .11;
@@ -128,7 +138,7 @@ export function makeMesh(plate) {
     const horizontal = Math.hypot(dx, dy);
     const tangentLength = Math.hypot(horizontal, dz);
     const segmentMass = area * tangentLength * tau / rings;
-    inertia += (2 / 3) * segmentMass * (r*r + z*z + sectionRadiusSquared);
+    shapeInertia += (2 / 3) * segmentMass * (r*r + z*z + sectionRadiusSquared);
     const nx = dy / horizontal;
     const ny = -dx / horizontal;
     const bx = -dz * ny / tangentLength;
@@ -155,10 +165,11 @@ export function makeMesh(plate) {
     }
   }
   fillTangents(vertices);
-  const rgb = finishes[variant];
+  const material = finishes[variant];
+  const rgb = material.color;
   return {
     vertices,
-    inertia,
+    inertia: .9 * material.inertia + .1 * shapeInertia,
     scale: .94 / (radius + .12),
     color: [(rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255]
   };

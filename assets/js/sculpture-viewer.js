@@ -1,5 +1,5 @@
 import { bindGestures } from './sculpture-gestures.js';
-import { createRenderer } from './sculpture-renderer.js';
+import { createRenderer, morphSeconds } from './sculpture-renderer.js';
 import { SculptureOrbit } from './sculpture-orbit.js';
 
 export function mountViewer(root, paintBackdrop, exhibits) {
@@ -24,7 +24,7 @@ export function mountViewer(root, paintBackdrop, exhibits) {
   function sizeBuffer() {
     const width = stage.clientWidth, height = stage.clientHeight;
     if (!width || !height) return;
-    stage.style.setProperty('--grip-size', Math.round(.70 * Math.min(width, height)) + 'px');
+    stage.style.setProperty('--grip-size', Math.round(.80 * Math.min(width, height)) + 'px');
     const density = Math.max(1.35, window.devicePixelRatio || 1);
     const ratio = Math.min(density, 2.5, Math.sqrt(2400000 / (width * height)));
     const w = Math.max(1, Math.round(width * ratio));
@@ -86,8 +86,9 @@ export function mountViewer(root, paintBackdrop, exhibits) {
     outgoing.classList.add('outgoing-poster');
     outgoing.alt = '';
     stage.insertBefore(outgoing, canvas);
-    poster.animate([{opacity: 0}, {opacity: 1}], {duration: 260});
-    const fade = outgoing.animate([{opacity: 1}, {opacity: 0}], {duration: 260, fill: 'forwards'});
+    const timing = {duration: morphSeconds * 1000, easing: 'ease-in-out'};
+    poster.animate([{opacity: 0}, {opacity: 1}], timing);
+    const fade = outgoing.animate([{opacity: 1}, {opacity: 0}], {...timing, fill: 'forwards'});
     fade.onfinish = () => outgoing.remove();
   }
 

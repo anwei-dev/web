@@ -1,15 +1,16 @@
-// Relative units: a hand couples more strongly to the sculpture than air does.
-// Angular momentum is conserved when the interpolated exhibit changes inertia.
+// The grip and the coast use separate damping rates, both scaled by material inertia.
 const contactFriction = 18;
-const airFriction = 2.7;
+const airFriction = 1.1;
 const displaySpin = .14;
+const minimumCoastSpeed = 7 * Math.PI / 180;
 
 export class SculptureOrbit {
   constructor() {
     this.rotation = new Float32Array([0, 0, 0, 1]);
     this.inertia = 1;
-    this.horizontalMomentum = 0;
-    this.verticalMomentum = 0;
+    this.speed = 0;
+    this.horizontalAxis = 1;
+    this.verticalAxis = 0;
     this.handled = false;
     this.drag = null;
     this.lastTime = null;
@@ -39,17 +40,21 @@ export class SculptureOrbit {
       this.turn(displaySpin * seconds, 0);
       return;
     }
-    // I * dω/dt = -friction * ω between input samples; integrate the decay exactly.
-    const friction = this.drag ? contactFriction : airFriction;
-    const lost = -Math.expm1(-friction * seconds / this.inertia);
-    this.turn(this.horizontalMomentum * lost / friction, this.verticalMomentum * lost / friction);
-    this.horizontalMomentum *= 1 - lost;
-    this.verticalMomentum *= 1 - lost;
+    if (!this.speed) return;
+    // Dampen only the speed above the floor. The release axis remains fixed,
+    // even if the next exhibit changes the inertia during the coast.
+    const floor = this.drag ? 0 : minimumCoastSpeed;
+    const rate = (this.drag ? contactFriction : airFriction) / this.inertia;
+    const lost = -Math.expm1(-rate * seconds);
+    const excess = this.speed - floor;
+    const travel = floor * seconds + excess * lost / rate;
+    this.turn(this.horizontalAxis * travel, this.verticalAxis * travel);
+    this.speed = floor + excess * (1 - lost);
   }
 
   grab(event, shortSide) {
     this.advance(event.timeStamp);
-    if (!this.handled && !this.reduced) this.horizontalMomentum = displaySpin * this.inertia;
+    if (!this.handled && !this.reduced) this.speed = displaySpin;
     this.handled = true;
     this.drag = {
       id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp,
@@ -67,11 +72,17 @@ export class SculptureOrbit {
     // Distribute this hand impulse over its sample interval. After a stationary
     // hold, only the most recent interval represents movement.
     const seconds = Math.min(.075, Math.max(0, event.timeStamp - hand.time) / 1000);
-    const response = contactFriction * seconds / this.inertia;
+    const rate = contactFriction / this.inertia;
+    const response = rate * seconds;
     const carried = response > 0 ? -Math.expm1(-response) / response : 1;
     this.turn(dx * (1 - carried), dy * (1 - carried));
-    this.horizontalMomentum += contactFriction * dx * carried;
-    this.verticalMomentum += contactFriction * dy * carried;
+    const vx = this.horizontalAxis * this.speed + rate * dx * carried;
+    const vy = this.verticalAxis * this.speed + rate * dy * carried;
+    this.speed = Math.hypot(vx, vy);
+    if (this.speed > 0) {
+      this.horizontalAxis = vx / this.speed;
+      this.verticalAxis = vy / this.speed;
+    }
     hand.x = event.clientX;
     hand.y = event.clientY;
     hand.time = event.timeStamp;
@@ -80,16 +91,17 @@ export class SculptureOrbit {
   release(event) {
     if (this.drag?.id !== event.pointerId) return;
     if (event.type === 'pointerup') this.track(event);
-    if (event.type !== 'pointerup' || this.reduced) this.stop();
+    if (event.type === 'pointerup' && !this.reduced) this.speed = Math.max(this.speed, minimumCoastSpeed);
+    else this.stop();
     this.drag = null;
   }
 
   stop() {
-    this.horizontalMomentum = this.verticalMomentum = 0;
+    this.speed = 0;
     this.drag = null;
   }
 
   get coasting() {
-    return this.handled && Math.hypot(this.horizontalMomentum, this.verticalMomentum) / this.inertia > .06;
+    return this.handled && this.speed > minimumCoastSpeed + .06;
   }
 }

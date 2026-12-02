@@ -1,6 +1,6 @@
 import { blendWindow, makeMesh, makeTopology, sampleMorph, smoothProgress, vertexStride } from './sculpture-mesh.js';
 
-const morphSeconds = 1.65;
+export const morphSeconds = 3.4;
 const vertexSource = `
   precision highp float;
   attribute vec3 sourcePoint, sourceAlong, sourceAround;
