@@ -1,5 +1,5 @@
 baseURL = "/"
 relativeURLs = true
 languageCode = "zh-CN"
-title = "个人博客"
+title = "林间来信"
 disableKinds = ["RSS", "sitemap", "taxonomy", "term"]

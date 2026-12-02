@@ -1,10 +1,12 @@
 {{ define "main" }}
-<h1>{{ .Site.Title }}</h1>
-<figure style="margin:0">
-  <img src="{{ "photos/zhuyeqing.jpg" | relURL }}" alt="竹叶青蛇" width="1024" height="683" style="display:block;max-width:100%;height:auto">
-  <figcaption>竹叶青</figcaption>
-</figure>
-{{ range .Site.RegularPages }}
-<p><a href="{{ .RelPermalink }}">{{ .Title }}</a></p>
-{{ end }}
+<section class="hero" id="photo" aria-labelledby="hero-title">
+<img class="cover" src="/photos/zhuyeqing.jpg" alt="林间的竹叶青" width="1024" height="683" fetchpriority="high">
+<canvas aria-hidden="true"></canvas>
+<div class="hero-copy"><p class="kicker">摄影手记</p><h1 id="hero-title">竹叶青</h1><p class="intro">目光停留得够久，绿色里才会浮出另一种绿色。</p>
+<a class="photo-link" href="/photos/zhuyeqing.jpg">查看照片 <span aria-hidden="true">↗</span></a></div>
+</section>
+<section id="reading"><h2>随笔</h2><div class="entries">{{ range where .Site.RegularPages "Section" "posts" }}
+<a class="entry" href="{{ .RelPermalink }}"><small>{{ .Params.genre }}</small><h3>{{ .Title }}</h3><p>{{ .Description }}</p><span class="arrow" aria-hidden="true">↗</span></a>
+{{ end }}</div></section>
+<script defer src="/motes.js"></script>
 {{ end }}
