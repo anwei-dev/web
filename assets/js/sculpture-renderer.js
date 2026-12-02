@@ -16,9 +16,7 @@ const vertexSource = `
     return vec2(p.x * cs.x - p.y * cs.y, p.x * cs.y + p.y * cs.x);
   }
   vec3 orient(vec3 p) {
-    p.xz = turn(p.xz, orbit.xy);
-    p.yz = turn(p.yz, orbit.zw);
-    return p;
+    return p + 2.0 * cross(orbit.xyz, cross(orbit.xyz, p) + orbit.w * p);
   }
   void main() {
     vec3 p = targetPoint, along = targetAlong, around = targetAround;
@@ -148,15 +146,17 @@ export function createRenderer(gl) {
   for (const name of ['phase', 'orbit', 'fit', 'metal', 'progress', 'daylight']) {
     uniform[name] = gl.getUniformLocation(program, name);
   }
-  const meshes = new Map();
-  let source, target;
+  let source, target, targetPlate;
   let progress = 1;
 
   return {
     get transitioning() { return progress < 1; },
+    get inertia() {
+      return source.inertia + (target.inertia - source.inertia) * smoothProgress(progress);
+    },
     setPlate(plate, animate = false) {
-      if (!meshes.has(plate)) meshes.set(plate, makeMesh(plate));
-      const next = meshes.get(plate);
+      const next = plate === targetPlate ? target : makeMesh(plate);
+      targetPlate = plate;
       const morph = animate && target;
       source = morph ? sampleMorph(source, target, progress) : next;
       target = next;
@@ -166,7 +166,7 @@ export function createRenderer(gl) {
       gl.bindBuffer(gl.ARRAY_BUFFER, targetBuffer);
       gl.bufferData(gl.ARRAY_BUFFER, target.vertices, gl.DYNAMIC_DRAW);
     },
-    draw(time, yaw, pitch, step, daylight) {
+    draw(time, rotation, step, daylight) {
       progress = Math.min(1, progress + step / morphSeconds);
       const mix = smoothProgress(progress);
       const scale = source.scale + (target.scale - source.scale) * mix;
@@ -176,7 +176,7 @@ export function createRenderer(gl) {
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform2f(uniform.fit, scale * smaller / width, scale * smaller / height);
       gl.uniform1f(uniform.phase, (time * .62) % (2 * Math.PI));
-      gl.uniform4f(uniform.orbit, Math.cos(yaw), -Math.sin(yaw), Math.cos(pitch), Math.sin(pitch));
+      gl.uniform4fv(uniform.orbit, rotation);
       gl.uniform1f(uniform.progress, progress);
       gl.uniform1f(uniform.daylight, daylight);
       gl.uniform3f(uniform.metal,

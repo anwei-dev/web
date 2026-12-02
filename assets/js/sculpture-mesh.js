@@ -65,7 +65,7 @@ export function smoothProgress(t) {
   return t * t * (3 - 2 * t);
 }
 
-// Only used when a visitor picks another plate during an unfinished morph.
+// Preserve the visible geometry if a running morph is retargeted.
 // Capture the on-screen shape and its tangents before retargeting the GPU.
 export function sampleMorph(from, to, progress) {
   if (progress <= 0) return from;
@@ -91,6 +91,7 @@ export function sampleMorph(from, to, progress) {
   const weight = smoothProgress(progress);
   return {
     vertices,
+    inertia: from.inertia + weight * (to.inertia - from.inertia),
     scale: from.scale + weight * (to.scale - from.scale),
     color: from.color.map((value, i) => value + weight * (to.color[i] - value))
   };
@@ -108,6 +109,10 @@ export function makeMesh(plate) {
   const roll = p.roll + variant * .12;
   const ct = Math.cos(tilt), st = Math.sin(tilt);
   const cr = Math.cos(roll), sr = Math.sin(roll);
+  // Estimate the mean moment of inertia about the three axes of a uniform-density tube.
+  const area = Math.PI * p.width * p.thickness;
+  const sectionRadiusSquared = (p.width ** 2 + p.thickness ** 2) / 4;
+  let inertia = 0;
   let radius = 0;
   for (let ring = 0; ring < rings; ring++) {
     const u = tau * ring / rings + variant * .11;
@@ -122,6 +127,8 @@ export function makeMesh(plate) {
     // Horizontal normal, then binormal, define a periodic frame around the path.
     const horizontal = Math.hypot(dx, dy);
     const tangentLength = Math.hypot(horizontal, dz);
+    const segmentMass = area * tangentLength * tau / rings;
+    inertia += (2 / 3) * segmentMass * (r*r + z*z + sectionRadiusSquared);
     const nx = dy / horizontal;
     const ny = -dx / horizontal;
     const bx = -dz * ny / tangentLength;
@@ -151,6 +158,7 @@ export function makeMesh(plate) {
   const rgb = finishes[variant];
   return {
     vertices,
+    inertia,
     scale: .94 / (radius + .12),
     color: [(rgb >> 16) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255]
   };

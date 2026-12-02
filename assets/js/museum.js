@@ -44,4 +44,9 @@ function dustPainter(canvas) {
 setupFilters();
 const viewer = document.querySelector('[data-sculpture]');
 const dust = document.querySelector('#dust');
-if (viewer) mountViewer(viewer, dust ? dustPainter(dust) : null);
+if (viewer) {
+  const exhibits = Array.from(document.querySelectorAll('.card[data-plate]'), card => ({
+    plate: card.dataset.plate, title: card.querySelector('h3').textContent
+  }));
+  mountViewer(viewer, dust ? dustPainter(dust) : null, exhibits);
+}
