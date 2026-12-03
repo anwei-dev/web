@@ -124,18 +124,24 @@ export function createObstacles(liveMask, wake) {
     if (dirty || sy !== oldY || sx !== oldX) {
       visible = boxes.filter(b => b.y + b.h >= sy - 120 && b.y <= sy + height + 120
         && b.x + b.w >= sx - 120 && b.x <= sx + width + 120);
-      for (const b of visible) if (b.img) b.mask = pictureMask(b.img);
+      for (const b of visible) if (b.img) {
+        b.pending = !b.img.complete || !b.img.naturalWidth;
+        b.mask = pictureMask(b.img);
+      }
       oldY = sy;
       oldX = sx;
       dirty = false;
     }
-    hero.mask = surface.hidden ? pictureMask(poster) : liveMask;
+    const still = surface.hidden;
+    hero.pending = still && (!poster.complete || !poster.naturalWidth);
+    hero.mask = still ? pictureMask(poster) : liveMask;
+    return !hero.pending || hero.y > sy + height || hero.y + hero.h < sy;
   }
 
   function contact(x, y, radius, hit) {
     hit.depth = 0;
     for (const b of visible) {
-      if (!b.w || !b.h) continue;
+      if (b.pending || !b.w || !b.h) continue;
       const px = x - b.x, py = y - b.y;
       if (px < -radius || py < -radius || px > b.w + radius || py > b.h + radius) continue;
       let depth, nx, ny;

@@ -17,6 +17,8 @@ export function mountParticles(layer) {
   });
   let width = 0, height = 0, count = 0, frame = 0, lastTime = null;
   let lastX = window.scrollX, lastY = window.scrollY;
+  const seedDeadline = performance.now() + 250;
+  let seeded = false;
   layer.classList.add('simulated');
 
   function schedule() {
@@ -96,7 +98,9 @@ export function mountParticles(layer) {
     // For an anchor jump, resolve at the destination without a screen-sized impulse.
     const pan = dt > 0 && Math.abs(dx) < width * .55 && Math.abs(dy) < height * .55;
     const travelX = pan ? dx : 0, travelY = pan ? dy : 0;
-    obstacles.view(sx, sy, width, height);
+    const ready = obstacles.view(sx, sy, width, height);
+    if (!seeded && !ready && now < seedDeadline) { schedule(); return; }
+    seeded = true;
     for (let i = 0; i < count; i++) {
       const p = motes[i];
       const travel = Math.max(Math.abs(travelX + p.vx * dt), Math.abs(travelY + p.vy * dt));
