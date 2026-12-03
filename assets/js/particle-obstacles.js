@@ -162,6 +162,7 @@ export function createObstacles(liveMask, wake) {
         nx = side === px ? -1 : side === b.w - px ? 1 : 0;
         ny = nx ? 0 : side === py ? -1 : 1;
       }
+      hit.liveModel = b === hero && b.mask === liveMask;
       hit.depth = depth;
       hit.nx = nx;
       hit.ny = ny;

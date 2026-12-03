@@ -125,21 +125,23 @@ footer{justify-content:space-between;padding-block:32px}.detail,.essay{padding-b
   .brand em { font-size:15px; }
 }
 
-.dust-ring { position:absolute; top:0; left:0; pointer-events:none; }
-.dust-ring::before, .dust-ring b {
-  content:""; position:absolute; width:34px; height:34px; left:-17px; top:-17px;
-  border:1px solid currentColor; border-radius:50%; opacity:0;
+.dust-rays { position:absolute; top:0; left:0; pointer-events:none; }
+.dust-rays em {
+  position:absolute; top:0; left:0; width:25px; height:1px; opacity:0;
+  background:linear-gradient(90deg,transparent,currentColor 72%,transparent);
+  transform-origin:left center;
 }
 @media (prefers-reduced-motion:no-preference) {
-  .dust-ring.charging::before { animation:dust-charge 1.5s ease-out forwards; }
-  .dust-ring b { animation:dust-release .65s ease-out; }
+  .dust-rays.charging em { animation:dust-in .75s cubic-bezier(.45,0,.8,1) both; }
+  .dust-rays.releasing em { animation:dust-out .52s cubic-bezier(.1,.7,.25,1) both; }
 }
-@keyframes dust-charge {
-  from { opacity:0; transform:scale(1.35); }
-  65% { opacity:.45; }
-  to { opacity:.85; transform:scale(.31); }
+@keyframes dust-in {
+  from { opacity:0; transform:rotate(var(--angle)) translateX(var(--reach)) scaleX(1.25); }
+  38% { opacity:.8; }
+  to { opacity:0; transform:rotate(var(--angle)) translateX(2px) scaleX(.15); }
 }
-@keyframes dust-release {
-  from { opacity:.8; transform:scale(.32); }
-  to { opacity:0; transform:scale(4); }
+@keyframes dust-out {
+  from { opacity:.95; transform:rotate(var(--angle)) translateX(3px) scaleX(.4); }
+  55% { opacity:.65; }
+  to { opacity:0; transform:rotate(var(--angle)) translateX(calc(var(--reach) * 1.7)) scaleX(1.8); }
 }
