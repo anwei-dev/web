@@ -162,6 +162,7 @@ export function createObstacles(liveMask, wake) {
         nx = side === px ? -1 : side === b.w - px ? 1 : 0;
         ny = nx ? 0 : side === py ? -1 : 1;
       }
+      hit.model = b === hero;
       hit.liveModel = b === hero && b.mask === liveMask;
       hit.depth = depth;
       hit.nx = nx;
@@ -169,5 +170,31 @@ export function createObstacles(liveMask, wake) {
     }
     return hit.depth > 0;
   }
-  return {view, contact, invalidate};
+  function modelDistance(x, y) {
+    const m = hero.mask;
+    if (!m || !hero.w) return Infinity;
+    const cell = hero.w / m.width;
+    const u = (x-hero.x) / cell, v = (y-hero.y) / cell;
+    if (u < 0 || v < 0 || u >= m.width || v >= m.height) return Infinity;
+    return m.sample(u-.5, v-.5) * cell;
+  }
+  function nearModel(x, y, radius) { return modelDistance(x, y) < radius; }
+
+  function slideOnModel(x, y, radius, depth, nx, ny, hit) {
+    const limit = radius * 1.8;
+    if (depth > limit) return false;
+    const heading = Math.atan2(ny, nx);
+    for (const offset of [0, .45, -.45, .9, -.9]) {
+      const ax = Math.cos(heading + offset), ay = Math.sin(heading + offset);
+      for (let step = depth + .45; step <= limit + 1; step += 1) {
+        // Never cross through the solid to reach clearance on its other side.
+        if (modelDistance(x+ax*step*.5, y+ay*step*.5) <= 0) break;
+        if (nearModel(x+ax*step, y+ay*step, radius)) continue;
+        hit.nx = ax; hit.ny = ay; hit.depth = step;
+        return true;
+      }
+    }
+    return false;
+  }
+  return {view, contact, invalidate, slideOnModel, nearModel};
 }

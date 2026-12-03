@@ -10,12 +10,11 @@ export function mountParticles(layer) {
   const hit = {depth: 0, nx: 0, ny: 0};
   const motes = Array.from(layer.children, el => {
     const depth = Math.random(), size = 13 + depth * 14;
-    el.style.width = el.style.height = size + 'px';
     el.style.opacity = (.65 + depth * .32).toFixed(2);
     el.style.setProperty('--glint-delay', (-5.2 * Math.random()).toFixed(2) + 's');
     el.hidden = true;
     return {el, depth, size, radius: size * .15 + 1, x: 0, y: 0, vx: 0, vy: 0,
-      phase: Math.random() * Math.PI * 2, placed: false, shineUntil: 0};
+      heading: Math.random() * Math.PI * 2, phase: Math.random() * Math.PI * 2, placed: false, shineUntil: 0};
   });
   let width = 0, height = 0, count = 0, frame = 0, lastTime = null;
   let lastX = window.scrollX, lastY = window.scrollY;
@@ -100,6 +99,12 @@ export function mountParticles(layer) {
     }
     width = w;
     height = h;
+    const scale = Math.max(.76, Math.min(1, .62 + Math.min(w, h) / 2200));
+    for (const p of motes) {
+      p.size = (13 + 14 * p.depth) * scale;
+      p.radius = p.size * .15 + 1;
+      p.el.style.width = p.el.style.height = p.size + 'px';
+    }
     count = Math.min(motes.length, Math.max(18, Math.round(8 + w * h / 26000)));
     for (let i = count; i < motes.length; i++) {
       motes[i].el.hidden = true;
@@ -127,8 +132,39 @@ export function mountParticles(layer) {
     p.el.hidden = !p.placed;
   }
 
+  function enterFromEdge(p, sx, sy, now) {
+    // Check the entry corridor so a replacement cannot appear behind a title.
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const horizontal = Math.random() * (width + height) < height;
+      const sign = Math.random() < .5 ? 1 : -1;
+      const x = horizontal ? (sign > 0 ? 0 : width) : Math.random() * width;
+      const y = horizontal ? Math.random() * height : (sign > 0 ? 0 : height);
+      const nx = horizontal ? sign : 0, ny = horizontal ? 0 : sign;
+      if (obstacles.contact(x+sx, y+sy, p.radius, hit) ||
+          obstacles.contact(x+sx+nx*p.size, y+sy+ny*p.size, p.radius, hit)) continue;
+      p.x = x - nx * .6 * p.size;
+      p.y = y - ny * .6 * p.size;
+      p.heading = Math.atan2(ny, nx) + (Math.random() - .5) * .8;
+      p.vx = Math.cos(p.heading) * 35;
+      p.vy = Math.sin(p.heading) * 35;
+      p.path = p.home = null;
+      p.freeUntil = now + 1600;
+      p.shineUntil = p.nextKick = 0;
+      p.entering = false;
+      p.el.hidden = false;
+      return;
+    }
+    p.entering = true;
+    p.el.hidden = true;
+    p.retryAt = now + 250;
+  }
+
   function move(p, dt, now, sx, sy, dx, dy) {
     if (!p.placed) { place(p, sx, sy); if (!p.placed) return; }
+    if (p.entering) {
+      if (now >= p.retryAt) enterFromEdge(p, sx, sy, now);
+      return;
+    }
     if (gathering && cursor) {
       const blend = reduced.matches ? 1 : -Math.expm1(-9 * dt);
       p.x += (cursor.x - p.x) * blend;
@@ -139,14 +175,18 @@ export function mountParticles(layer) {
     const drift = now * .00045 + p.phase;
     const damping = -Math.expm1(-2 * dt);
     const coupling = .55 + .65 * p.depth;
-    p.vx += (Math.cos(drift) * (5 + 6 * p.depth) - p.vx) * damping - dx * coupling;
-    p.vy += (-7 - 8 * p.depth + 3 * Math.sin(drift) - p.vy) * damping - dy * coupling;
+    p.heading += dt * .52 * Math.sin(drift);
+    const cruise = 22 + 16 * p.depth;
+    p.vx += (Math.cos(p.heading) * cruise - p.vx) * damping - dx * coupling;
+    p.vy += (Math.sin(p.heading) * cruise - p.vy) * damping - dy * coupling;
     if (now > burstUntil && now - lastScroll > 220 && p.path) {
       let goal = p.path[p.waypoint];
       while (p.waypoint + 1 < p.path.length && Math.hypot(goal.x-p.x, goal.y-p.y) < 12)
         goal = p.path[++p.waypoint];
       const hx = goal.x - p.x, hy = goal.y - p.y;
-      const pull = dt * Math.min(8, 300 / Math.max(1, Math.hypot(hx, hy)));
+      // A destination redistributes motes once. It must never anchor their drift.
+      if (p.waypoint === p.path.length - 1 && Math.hypot(hx, hy) < 38) p.path = null;
+      const pull = p.path ? dt * Math.min(5, 180 / Math.max(1, Math.hypot(hx, hy))) : 0;
       p.vx += hx * pull;
       p.vy += hy * pull;
     }
@@ -171,18 +211,35 @@ export function mountParticles(layer) {
     for (let pass = 0; pass < 3; pass++) {
       if (!obstacles.contact(p.x + sx, p.y + sy, p.radius, hit)) break;
       const {depth, nx, ny} = hit;
-      p.x += nx * (depth + .45);
-      p.y += ny * (depth + .45);
+      const model = hit.model, liveModel = hit.liveModel;
+      if (model) {
+        p.path = p.home = null;
+        p.freeUntil = now + 3200;
+        // Only slide into nearby free space on this side of the surface.
+        // A closed cavity has no such exit. Retire its mote offscreen.
+        if (liveModel && !obstacles.slideOnModel(p.x+sx, p.y+sy, p.radius, depth, nx, ny, hit)) {
+          enterFromEdge(p, sx, sy, now);
+          return;
+        }
+      }
+      const normalX = liveModel ? hit.nx : nx, normalY = liveModel ? hit.ny : ny;
+      const correction = liveModel ? hit.depth : depth + .45;
+      p.x += normalX * correction;
+      p.y += normalY * correction;
+      // Carry the new outward heading into free flight after rebound decays.
+      const incidence = Math.cos(p.heading)*normalX + Math.sin(p.heading)*normalY;
+      if (incidence < .3) p.heading = Math.atan2(Math.sin(p.heading) + (.6 - 2*incidence)*normalY,
+        Math.cos(p.heading) + (.6 - 2*incidence)*normalX);
       if (dt > 0) {
-        const normalSpeed = p.vx * nx + p.vy * ny;
-        const wallSpeed = -(dx * nx + dy * ny) / dt;
+        const normalSpeed = p.vx * normalX + p.vy * normalY;
+        const wallSpeed = -(dx * normalX + dy * normalY) / dt;
         const rebound = 1.55 * (wallSpeed - normalSpeed);
         const push = Math.min(32, depth / dt) - normalSpeed;
-        const kick = hit.liveModel && now >= (p.nextKick || 0) ? 245 + Math.min(260, depth * 55) - normalSpeed : 0;
-        const impulse = Math.min(hit.liveModel ? 680 : 320, Math.max(0, rebound, push, kick));
+        const kick = liveModel && now >= (p.nextKick || 0) ? 245 + Math.min(260, depth * 55) - normalSpeed : 0;
+        const impulse = Math.min(liveModel ? 680 : 320, Math.max(0, rebound, push, kick));
         if (kick > 0) p.nextKick = now + 220;
-        p.vx += nx * impulse;
-        p.vy += ny * impulse;
+        p.vx += normalX * impulse;
+        p.vy += normalY * impulse;
         if (impulse > 8) p.shineUntil = now + 190;
       }
     }
@@ -204,8 +261,8 @@ export function mountParticles(layer) {
     if (dx || dy) { lastScroll = now; nextLayout = now + 225; if (press) cancelHold(); }
     if (now >= nextLayout && !gathering) {
       for (const p of motes.slice(0, count)) if (!p.placed) place(p, sx, sy);
-      planPaths(motes.slice(0, count).filter(p => p.placed), width, height,
-        (x,y) => obstacles.contact(x+sx, y+sy, 7, hit));
+      planPaths(motes.slice(0, count).filter(p => p.placed && !p.entering && !(now < p.freeUntil)), width, height,
+        (x,y) => obstacles.contact(x+sx, y+sy, 7, hit) || obstacles.nearModel(x+sx, y+sy, 24));
       nextLayout = now + 6000;
     }
     for (let i = 0; i < count; i++) {
