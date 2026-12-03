@@ -1,4 +1,5 @@
 import { mountViewer } from './sculpture-viewer.js';
+import { mountParticles } from './particles.js';
 
 function setupFilters() {
   const cards = document.querySelectorAll('.card');
@@ -22,5 +23,6 @@ if (viewer) {
   const exhibits = Array.from(document.querySelectorAll('.card[data-plate]'), card => ({
     plate: card.dataset.plate, title: card.querySelector('h3').textContent
   }));
-  mountViewer(viewer, exhibits);
+  const dust = document.querySelector('.dust');
+  mountViewer(viewer, exhibits, dust ? mountParticles(dust) : null);
 }

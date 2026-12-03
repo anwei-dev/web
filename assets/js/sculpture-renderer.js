@@ -1,6 +1,8 @@
 import { blendWindow, makeDelays, makeIndices, makeMesh, sampleMorph, smoothProgress, vertexStride } from './sculpture-mesh.js';
 
 export const morphSeconds = 3.4;
+export const cameraDistance = 7.5;
+export const surfaceFlow = {layerFrequency: 1.8, twist: .32, wave: .19, waveX: 1.45, waveY: .86};
 export const detailLevels = [
   {ringStep: 4, sideStep: 2, density: .9, maxEdge: 600},
   {ringStep: 2, sideStep: 2, density: 1.35, maxEdge: 900},
@@ -41,23 +43,23 @@ const vertexSource = `
     vGrain = p.z * 118.0 + 2.0 * sin(p.x * 4.0);
 
     // Transform the normal with the inverse transpose of the local deformation Jacobian.
-    float layer = 1.8 * p.z;
-    float twist = .32 * (sin(layer - phase) - sin(layer));
-    float slope = .576 * (cos(layer - phase) - cos(layer));
+    float layer = ${surfaceFlow.layerFrequency} * p.z;
+    float twist = ${surfaceFlow.twist} * (sin(layer - phase) - sin(layer));
+    float slope = ${surfaceFlow.twist} * ${surfaceFlow.layerFrequency} * (cos(layer - phase) - cos(layer));
     vec2 cs = vec2(cos(twist), sin(twist));
     p.xy = turn(p.xy, cs);
     n.xy = turn(n.xy, cs);
     n.z -= slope * dot(vec2(-p.y, p.x), n.xy);
 
-    vec2 direction = vec2(1.45, .86);
+    vec2 direction = vec2(${surfaceFlow.waveX}, ${surfaceFlow.waveY});
     float across = dot(p.xy, direction);
-    p.z += .19 * (sin(across + phase) - sin(across));
-    n.xy -= .19 * (cos(across + phase) - cos(across)) * direction * n.z;
+    p.z += ${surfaceFlow.wave} * (sin(across + phase) - sin(across));
+    n.xy -= ${surfaceFlow.wave} * (cos(across + phase) - cos(across)) * direction * n.z;
 
     vNormal = normalize(orient(n));
     vec3 viewPosition = orient(p);
     vPosition = viewPosition;
-    const float cameraDistance = 7.5;
+    const float cameraDistance = ${cameraDistance};
     gl_Position = vec4(viewPosition.xy * fit * cameraDistance, -viewPosition.z, cameraDistance - viewPosition.z);
   }
 `;
@@ -104,7 +106,7 @@ function compile(gl, type, source) {
   return shader;
 }
 
-export function createRenderer(gl) {
+export function createRenderer(gl, onSurface) {
   const program = gl.createProgram();
   const vertex = compile(gl, gl.VERTEX_SHADER, vertexSource);
   const fragment = compile(gl, gl.FRAGMENT_SHADER, fragmentSource);
@@ -201,7 +203,8 @@ export function createRenderer(gl) {
       const scale = source.scale + (target.scale - source.scale) * mix;
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform2f(uniform.fit, scale * fitX, scale * fitY);
-      gl.uniform1f(uniform.phase, (time * .62) % (2 * Math.PI));
+      const phase = (time * .62) % (2 * Math.PI);
+      gl.uniform1f(uniform.phase, phase);
       gl.uniform4fv(uniform.orbit, rotation);
       gl.uniform1f(uniform.progress, progress);
       gl.uniform1f(uniform.daylight, daylight);
@@ -210,6 +213,7 @@ export function createRenderer(gl) {
         source.color[1] + (target.color[1] - source.color[1]) * mix,
         source.color[2] + (target.color[2] - source.color[2]) * mix);
       gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+      if (onSurface) onSurface(source.vertices, target.vertices, progress, phase, scale, rotation);
     }
   };
 }

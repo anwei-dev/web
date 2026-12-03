@@ -1,15 +1,8 @@
 {{ define "main" }}
 {{ $works := where .Site.RegularPages "Section" "works" }}
 <div class="dust" aria-hidden="true">
-  {{ range $layer := seq 0 1 }}
-    <div class="dust-plane">
-      {{ range $i := seq 24 }}
-        {{ $n := add (mul $layer 24) $i }}
-        {{ $left := mod (mul $n 37) 101 }}
-        {{ $top := mod (mul $n (add $n 21)) 101 }}
-        <i style="left:{{ $left }}%;top:{{ $top }}%"></i>
-      {{ end }}
-    </div>
+  {{ range $n := seq 48 }}
+    <i style="--x:{{ mod (mul $n 37) 101 }}%;--y:{{ mod (mul $n (add $n 21)) 101 }}%"></i>
   {{ end }}
 </div>
 <section class="stage" aria-label="本期展览">

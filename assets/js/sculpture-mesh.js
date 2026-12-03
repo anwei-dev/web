@@ -19,8 +19,8 @@ const finishes = [
   { color: 0xd2cf81, inertia: .78 },   // 麦芒
   { color: 0xbc898f, inertia: 3.70 }   // 酒渍
 ];
-const rings = 384;
-const sides = 64;
+export const rings = 384;
+export const sides = 64;
 const tau = Math.PI * 2;
 export const vertexStride = 9;
 const circleX = Float64Array.from({length: sides}, (_, i) => Math.cos(tau * i / sides));
@@ -29,7 +29,7 @@ const circleY = Float64Array.from({length: sides}, (_, i) => Math.sin(tau * i / 
 // Neighbouring sections of the closed ribbon enter the morph at different times.
 // Store the derivative too, so specular highlights follow the intermediate surface.
 export const blendWindow = .78;
-const sweep = Array.from({length: rings}, (_, i) => {
+export const sweep = Array.from({length: rings}, (_, i) => {
   const u = tau * i / rings;
   const amplitude = (1 - blendWindow) / 2;
   return [amplitude * (1 - Math.cos(u)), amplitude * Math.sin(u)];

@@ -2,7 +2,7 @@ import { bindGestures } from './sculpture-gestures.js';
 import { createRenderer, detailLevels, morphSeconds } from './sculpture-renderer.js';
 import { SculptureOrbit } from './sculpture-orbit.js';
 
-export function mountViewer(root, exhibits) {
+export function mountViewer(root, exhibits, onSurface) {
   const stage = root.querySelector('.model-stage');
   const canvas = root.querySelector('.model-surface');
   const poster = root.querySelector('.model-poster');
@@ -208,7 +208,7 @@ export function mountViewer(root, exhibits) {
         fallback();
         return;
       }
-      renderer = createRenderer(gl);
+      renderer = createRenderer(gl, onSurface);
       renderer.setPlate(plate);
       orbit.inertia = renderer.inertia;
       sizeBuffer();
