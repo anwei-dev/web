@@ -22,6 +22,7 @@ export function mountParticles(layer) {
   let seeded = false;
   layer.classList.add('simulated');
   let cursor = null, press = null, timer = 0, gathering = false;
+  const burstDuration = 1500, burstClearance = 320;
   let lastScroll = -Infinity, nextLayout = 0, burstUntil = 0;
   const rays = document.createElement('span');
   rays.className = 'dust-rays';
@@ -64,13 +65,13 @@ export function mountParticles(layer) {
     if (e.pointerType !== 'mouse' || e.button !== 0) return;
     if (gathering && cursor) {
       const now = performance.now();
-      burstUntil = now + 1050;
+      burstUntil = now + burstDuration;
       const rotation = Math.random() * Math.PI * 2;
       for (let i = 0; i < count; i++) {
         const p = motes[i];
         if (!p.placed) continue;
         const angle = rotation + 2 * Math.PI * i / count;
-        const speed = Math.hypot(width, height) * (1.5 + .85 * p.depth);
+        const speed = Math.hypot(width, height) * (.63 + .36 * p.depth);
         p.x = cursor.x;
         p.y = cursor.y;
         p.vx = Math.cos(angle) * speed;
@@ -173,7 +174,7 @@ export function mountParticles(layer) {
       return;
     }
     const drift = now * .00045 + p.phase;
-    const damping = -Math.expm1(-2 * dt);
+    const damping = -Math.expm1(-(now < burstUntil ? 1.3 : 2) * dt);
     const coupling = .55 + .65 * p.depth;
     p.heading += dt * .52 * Math.sin(drift);
     const cruise = 22 + 16 * p.depth;
@@ -205,7 +206,7 @@ export function mountParticles(layer) {
     if (p.x < -p.size || p.x > width + p.size) p.x = p.x < 0 ? width + p.radius : -p.radius;
     if (p.y < -p.size || p.y > height + p.size) p.y = p.y < 0 ? height + p.radius : -p.radius;
 
-    if (now < burstUntil - 820 && !reduced.matches) return;
+    if (now < burstUntil - burstDuration + burstClearance && !reduced.matches) return;
 
     // Resolve in page coordinates so a moving line of type can also strike a mote.
     for (let pass = 0; pass < 3; pass++) {
@@ -268,7 +269,8 @@ export function mountParticles(layer) {
     for (let i = 0; i < count; i++) {
       const p = motes[i];
       const travel = Math.max(Math.abs(travelX + p.vx * dt), Math.abs(travelY + p.vy * dt));
-      const steps = Math.min(24, Math.max(1, Math.ceil(travel / (1.5 * p.radius)), Math.ceil(dt * 60)));
+      const clearing = now < burstUntil - burstDuration + burstClearance;
+      const steps = clearing ? 1 : Math.min(24, Math.max(1, Math.ceil(travel / (1.5 * p.radius)), Math.ceil(dt * 60)));
       const stepX = travelX / steps, stepY = travelY / steps;
       for (let j = steps - 1; j >= 0; j--)
         move(p, dt / steps, now, sx - j * stepX, sy - j * stepY, stepX, stepY);

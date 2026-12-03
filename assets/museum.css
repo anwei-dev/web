@@ -133,7 +133,7 @@ footer{justify-content:space-between;padding-block:32px}.detail,.essay{padding-b
 }
 @media (prefers-reduced-motion:no-preference) {
   .dust-rays.charging em { animation:dust-in .75s cubic-bezier(.45,0,.8,1) both; }
-  .dust-rays.releasing em { animation:dust-out .52s cubic-bezier(.1,.7,.25,1) both; }
+  .dust-rays.releasing em { animation:dust-out .85s cubic-bezier(.2,.55,.35,1) both; }
 }
 @keyframes dust-in {
   from { opacity:0; transform:rotate(var(--angle)) translateX(var(--reach)) scaleX(1.25); }
