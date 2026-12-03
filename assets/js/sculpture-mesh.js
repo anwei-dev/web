@@ -10,14 +10,14 @@ const profiles = {
 };
 // Relative heft for the eight gallery finishes, in plate-number order.
 const finishes = [
-  { color: 0xec773d, inertia: 3.75 }, // 铜烬
-  { color: 0xb3c8b7, inertia: 1.35 }, // 雾杉
-  { color: 0xa2a3df, inertia: 2.80 }, // 暮蓝
-  { color: 0xd5ae60, inertia: 4.60 }, // 砂金
-  { color: 0xe0b6a6, inertia: 2.05 }, // 贝粉
-  { color: 0x88b6c8, inertia: 1.70 }, // 冰湾
-  { color: 0xd2cf81, inertia: 1.00 }, // 麦芒
-  { color: 0xbc898f, inertia: 2.40 }  // 酒渍
+  { color: 0xec773d, inertia: 10.50 }, // 铜烬
+  { color: 0xb3c8b7, inertia: 1.10 },  // 雾杉
+  { color: 0xa2a3df, inertia: 5.80 },  // 暮蓝
+  { color: 0xd5ae60, inertia: 15.00 }, // 砂金
+  { color: 0xe0b6a6, inertia: 2.35 },  // 贝粉
+  { color: 0x88b6c8, inertia: 1.55 },  // 冰湾
+  { color: 0xd2cf81, inertia: .78 },   // 麦芒
+  { color: 0xbc898f, inertia: 3.70 }   // 酒渍
 ];
 const rings = 384;
 const sides = 64;

@@ -1,12 +1,23 @@
 {{ define "main" }}
 {{ $works := where .Site.RegularPages "Section" "works" }}
+<div class="dust" aria-hidden="true">
+  {{ range $layer := seq 0 1 }}
+    <div class="dust-plane">
+      {{ range $i := seq 24 }}
+        {{ $n := add (mul $layer 24) $i }}
+        {{ $left := mod (mul $n 37) 101 }}
+        {{ $top := mod (mul $n (add $n 21)) 101 }}
+        <i style="left:{{ $left }}%;top:{{ $top }}%"></i>
+      {{ end }}
+    </div>
+  {{ end }}
+</div>
 <section class="stage" aria-label="本期展览">
 <div class="wrap stage-body">
 <div class="stage-copy"><p class="eyebrow"><b></b> 数字雕塑展 <span>/</span> VOL. 01</p><h1>光的<br><i>拓扑</i><span>.</span></h1>
 <p class="lead">一束光穿过六种曲面。<br>在弯折、交叠与回旋之间，寻找它的形状。</p>
 <a class="cta" href="#collection">进入藏品室 <span>↓</span></a></div>
 {{ partial "sculpture.html" (dict "work" (.Site.GetPage "/works/knot-01") "featured" true) }}
-<div class="dust" aria-hidden="true"></div>
 </div></section>
 <section class="collection wrap" id="collection"><div class="section-title"><div><p class="eyebrow">THE COLLECTION</p><h2>藏品室</h2></div><p class="count" aria-live="polite"><strong id="count">{{ len $works }}</strong> 件作品</p></div>
 <div class="filters" aria-label="按系列筛选">{{ range slice "全部" "回环" "潮汐" "薄壳" "双生" "褶曲" "轨道" }}<button data-series="{{ . }}" aria-pressed="{{ if eq . "全部" }}true{{ else }}false{{ end }}">{{ . }}</button>{{ end }}</div>

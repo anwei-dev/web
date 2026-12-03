@@ -7,7 +7,8 @@ export function mountViewer(root, exhibits) {
   const canvas = root.querySelector('.model-surface');
   const poster = root.querySelector('.model-poster');
   const grip = root.querySelector('.model-grip');
-  const dust = root.parentElement.querySelector('.dust');
+  const page = document.documentElement;
+  const themeFadeMs = Number(getComputedStyle(page).getPropertyValue('--theme-fade-ms'));
   const plateQuery = new URL(poster.src).search;
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   const orbit = new SculptureOrbit();
@@ -19,8 +20,8 @@ export function mountViewer(root, exhibits) {
   let frame = 0;
   let lastDraw = null;
   let time = 0;
+  let daylight = page.dataset.theme === 'dark' ? 0 : 1;
   let exhibitTimer = 0;
-  let scrollTimer = 0;
   let queued = null;
   let worker = null;
   let workerURL = root.dataset.meshWorker;
@@ -82,7 +83,7 @@ export function mountViewer(root, exhibits) {
   }
 
   function schedule() {
-    if (!frame && visible && !document.hidden && (!scrollTimer || orbit.drag) && renderer)
+    if (!frame && visible && !document.hidden && renderer)
       frame = requestAnimationFrame(render);
   }
 
@@ -94,8 +95,13 @@ export function mountViewer(root, exhibits) {
     orbit.inertia = renderer.inertia;
     orbit.advance(now);
     time += step;
-    const light = document.documentElement.dataset.theme !== 'dark';
-    renderer.draw(time, orbit.rotation, step, light ? 1 : 0);
+    const targetLight = page.dataset.theme === 'dark' ? 0 : 1;
+    if (daylight !== targetLight) {
+      const fading = themeFadeMs > 0 && !orbit.reduced && page.classList.contains('theme-changing');
+      const amount = fading ? delta / themeFadeMs : 1;
+      daylight = targetLight ? Math.min(1, daylight + amount) : Math.max(0, daylight - amount);
+    }
+    renderer.draw(time, orbit.rotation, step, daylight);
     if (canvas.hidden) setPresentation(true);
     lastDraw = now;
     if (!orbit.reduced || orbit.drag || renderer.transitioning) schedule();
@@ -134,11 +140,10 @@ export function mountViewer(root, exhibits) {
 
   function activityChanged() {
     clearTimeout(exhibitTimer);
-    const active = visible && !document.hidden && !scrollTimer;
-    dust?.classList.toggle('moving', active && !orbit.reduced && !orbit.drag);
+    const active = visible && !document.hidden;
     if (exhibits.length > 1 && active && !gestures.held) {
       if (!queued) queueExhibit();
-      exhibitTimer = setTimeout(nextExhibit, 5000 + Math.random() * 5000);
+      exhibitTimer = setTimeout(nextExhibit, 8000 + Math.random() * 8000);
     }
     schedule();
   }
@@ -161,7 +166,7 @@ export function mountViewer(root, exhibits) {
   }
 
   function nextExhibit() {
-    if (!visible || document.hidden || scrollTimer || gestures.held || !queued) return;
+    if (!visible || document.hidden || gestures.held || !queued) return;
     const next = queued;
     queued = null;
     plate = next.plate;
@@ -176,8 +181,6 @@ export function mountViewer(root, exhibits) {
   function syncVisibility() {
     if (document.hidden) gestures.cancel();
     if (!visible || document.hidden) {
-      clearTimeout(scrollTimer);
-      scrollTimer = 0;
       stopFrames();
     } else if (!triedGL) {
       triedGL = true;
@@ -243,20 +246,7 @@ export function mountViewer(root, exhibits) {
     }
   });
   document.addEventListener('visibilitychange', syncVisibility);
-  window.addEventListener('scroll', () => {
-    if (!visible || document.hidden || orbit.drag) return;
-    if (!scrollTimer) {
-      stopFrames();
-      clearTimeout(exhibitTimer);
-      dust?.classList.remove('moving');
-    }
-    clearTimeout(scrollTimer);
-    scrollTimer = setTimeout(() => {
-      scrollTimer = 0;
-      activityChanged();
-    }, 140);
-  }, {passive: true});
-  new MutationObserver(schedule).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+  new MutationObserver(schedule).observe(page, {attributes: true, attributeFilter: ['data-theme']});
   new ResizeObserver(([entry]) => {
     measure(entry.contentRect.width, entry.contentRect.height);
     schedule();

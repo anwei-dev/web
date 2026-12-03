@@ -8,9 +8,4 @@
     <div class="model-grip" role="group" tabindex="0" hidden
          aria-label="{{ $work.Title }}，交互三维雕塑。可用方向键旋转，Home 键复位。"></div>
   </div>
-  {{ if not .featured }}
-  <figcaption class="viewer-bar">
-    <a class="still-link" href="/plates/{{ $work.Params.plate }}.webp?v={{ site.Params.plateRevision }}">高清静帧 ↗</a>
-  </figcaption>
-  {{ end }}
 </figure>
