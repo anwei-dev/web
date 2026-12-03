@@ -20,6 +20,87 @@ export function mountParticles(layer) {
   const seedDeadline = performance.now() + 250;
   let seeded = false;
   layer.classList.add('simulated');
+  let cursor = null, press = null, timer = 0, gathering = false;
+  let lastScroll = -Infinity, nextLayout = 0, burstUntil = 0;
+  const ring = document.createElement('span');
+  ring.className = 'dust-ring';
+  layer.append(ring);
+
+  function cancelHold() {
+    clearTimeout(timer);
+    press = null;
+    gathering = false;
+    ring.classList.remove('charging');
+  }
+  window.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    cursor = {x: e.clientX, y: e.clientY};
+    if (press && !gathering && Math.hypot(cursor.x - press.x, cursor.y - press.y) > 5) cancelHold();
+    if (gathering) {
+      ring.style.transform = 'translate(' + cursor.x + 'px,' + cursor.y + 'px)';
+      schedule();
+    }
+  }, {passive: true});
+  window.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    cancelHold();
+    cursor = press = {x: e.clientX, y: e.clientY};
+    ring.style.transform = 'translate(' + cursor.x + 'px,' + cursor.y + 'px)';
+    ring.classList.add('charging');
+    timer = setTimeout(() => { if (press) { gathering = true; schedule(); } }, 1500);
+  }, {passive: true});
+  window.addEventListener('pointerup', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    if (gathering && cursor) {
+      burstUntil = performance.now() + 950;
+      for (const p of motes.slice(0, count)) {
+        if (!p.placed || !p.home) continue;
+        p.x = cursor.x;
+        p.y = cursor.y;
+        p.vx = (p.home.x - p.x) * 2.5;
+        p.vy = (p.home.y - p.y) * 2.5;
+        p.shineUntil = performance.now() + 380;
+        if (reduced.matches) { p.x = p.home.x; p.y = p.home.y; }
+      }
+      if (!reduced.matches) {
+        ring.firstElementChild?.remove();
+        const wave = ring.appendChild(document.createElement('b'));
+        wave.addEventListener('animationend', () => wave.remove(), {once:true});
+      }
+    }
+    cancelHold();
+    schedule();
+  });
+  function leave() { cursor = null; cancelHold(); }
+  window.addEventListener('blur', leave);
+  window.addEventListener('pointercancel', leave);
+  window.addEventListener('pointerout', e => { if (!e.relatedTarget) leave(); });
+
+  // Give each particle a different patch of open paper to drift toward.
+  function distribute(sx, sy) {
+    const cols = Math.min(count, Math.max(1, Math.round(Math.sqrt(count * width / height))));
+    const rows = Math.ceil(count / cols);
+    const available = motes.slice(0, count);
+    for (let row = 0, assigned = 0; row < rows; row++) {
+      const cells = Math.round((row + 1) * count / rows) - assigned;
+      for (let col = 0; col < cells; col++) {
+        let x, y, clear = false;
+        for (let n = 0; n < 24 && !clear; n++) {
+          x = (col + .12 + Math.random() * .76) * width / cells;
+          y = (row + .12 + Math.random() * .76) * height / rows;
+          clear = !obstacles.contact(x + sx, y + sy, 7, hit);
+        }
+        let nearest = 0;
+        for (let i = 1; i < available.length; i++) {
+          const a = available[i], b = available[nearest];
+          if (Math.hypot(a.x-x,a.y-y) < Math.hypot(b.x-x,b.y-y)) nearest = i;
+        }
+        const [p] = available.splice(nearest, 1);
+        p.home = clear ? {x,y} : {x:p.x,y:p.y};
+      }
+      assigned += cells;
+    }
+  }
 
   function schedule() {
     if (!frame && !document.hidden) frame = requestAnimationFrame(paint);
@@ -36,6 +117,7 @@ export function mountParticles(layer) {
       motes[i].el.hidden = true;
       motes[i].placed = false;
     }
+    nextLayout = 0;
     obstacles.invalidate();
   }
 
@@ -59,15 +141,36 @@ export function mountParticles(layer) {
 
   function move(p, dt, now, sx, sy, dx, dy) {
     if (!p.placed) { place(p, sx, sy); if (!p.placed) return; }
+    if (gathering && cursor) {
+      const blend = reduced.matches ? 1 : -Math.expm1(-9 * dt);
+      p.x += (cursor.x - p.x) * blend;
+      p.y += (cursor.y - p.y) * blend;
+      p.vx = p.vy = 0;
+      return;
+    }
     const drift = now * .00045 + p.phase;
     const damping = -Math.expm1(-2 * dt);
     const coupling = .55 + .65 * p.depth;
     p.vx += (Math.cos(drift) * (5 + 6 * p.depth) - p.vx) * damping - dx * coupling;
     p.vy += (-7 - 8 * p.depth + 3 * Math.sin(drift) - p.vy) * damping - dy * coupling;
+    if (now - lastScroll > 220 && p.home) {
+      const hx = p.home.x - p.x, hy = p.home.y - p.y;
+      const pull = dt * Math.min(1.25, 115 / Math.max(1, Math.hypot(hx, hy)));
+      p.vx += hx * pull;
+      p.vy += hy * pull;
+    }
+    if (cursor && now > burstUntil) {
+      const cx = cursor.x - p.x, cy = cursor.y - p.y, distance = Math.hypot(cx, cy);
+      const pull = dt * 10 * Math.max(0, 1 - distance / 165) ** 2;
+      p.vx += cx * pull;
+      p.vy += cy * pull;
+    }
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     if (p.x < -p.size || p.x > width + p.size) p.x = p.x < 0 ? width + p.radius : -p.radius;
     if (p.y < -p.size || p.y > height + p.size) p.y = p.y < 0 ? height + p.radius : -p.radius;
+
+    if (now < burstUntil - 800 && !reduced.matches) return;
 
     // Resolve in page coordinates so a moving line of type can also strike a mote.
     for (let pass = 0; pass < 3; pass++) {
@@ -101,6 +204,12 @@ export function mountParticles(layer) {
     const ready = obstacles.view(sx, sy, width, height);
     if (!seeded && !ready && now < seedDeadline) { schedule(); return; }
     seeded = true;
+    if (dx || dy) { lastScroll = now; nextLayout = now + 225; if (press) cancelHold(); }
+    if (now >= nextLayout && !gathering) {
+      for (const p of motes.slice(0, count)) if (!p.placed) place(p, sx, sy);
+      distribute(sx, sy);
+      nextLayout = now + 6000;
+    }
     for (let i = 0; i < count; i++) {
       const p = motes[i];
       const travel = Math.max(Math.abs(travelX + p.vx * dt), Math.abs(travelY + p.vy * dt));
@@ -121,6 +230,7 @@ export function mountParticles(layer) {
   new ResizeObserver(([entry]) => resize(entry.contentRect.width, entry.contentRect.height)).observe(layer);
   window.addEventListener('scroll', schedule, {passive: true});
   function reset() {
+    leave();
     cancelAnimationFrame(frame);
     frame = 0;
     lastTime = null;

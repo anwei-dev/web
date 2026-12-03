@@ -124,3 +124,22 @@ footer{justify-content:space-between;padding-block:32px}.detail,.essay{padding-b
   .theme-toggle { gap:5px; padding-inline:8px; }
   .brand em { font-size:15px; }
 }
+
+.dust-ring { position:absolute; top:0; left:0; pointer-events:none; }
+.dust-ring::before, .dust-ring b {
+  content:""; position:absolute; width:34px; height:34px; left:-17px; top:-17px;
+  border:1px solid currentColor; border-radius:50%; opacity:0;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .dust-ring.charging::before { animation:dust-charge 1.5s ease-out forwards; }
+  .dust-ring b { animation:dust-release .65s ease-out; }
+}
+@keyframes dust-charge {
+  from { opacity:0; transform:scale(1.35); }
+  65% { opacity:.45; }
+  to { opacity:.85; transform:scale(.31); }
+}
+@keyframes dust-release {
+  from { opacity:.8; transform:scale(.32); }
+  to { opacity:0; transform:scale(4); }
+}
