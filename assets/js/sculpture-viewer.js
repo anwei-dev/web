@@ -8,6 +8,8 @@ export function mountViewer(root, exhibits, onSurface) {
   const poster = root.querySelector('.model-poster');
   const grip = root.querySelector('.model-grip');
   const feedback = root.querySelector('.model-feedback');
+  const lifetime = new AbortController();
+  const {signal} = lifetime;
   const page = document.documentElement;
   const themeFadeMs = Number(getComputedStyle(page).getPropertyValue('--theme-fade-ms'));
   const canSwitch = exhibits.length > 1;
@@ -16,6 +18,7 @@ export function mountViewer(root, exhibits, onSurface) {
   orbit.reduced = preference.matches;
   let plate = root.dataset.sculpture;
   let renderer = null;
+  let gl = null;
   let triedGL = false;
   let visible = false;
   let frame = 0;
@@ -32,7 +35,7 @@ export function mountViewer(root, exhibits, onSurface) {
   let detail = orbit.reduced ? detailLevels.length - 1 : 2;
   let sampleTime = 0, sampleFrames = 0, smoothTime = 0;
   let promoteAfter = 0;
-  const gestures = bindGestures(root, orbit, schedule, activityChanged, canSwitch ? () => nextExhibit(true) : null);
+  const gestures = bindGestures(root, orbit, schedule, activityChanged, canSwitch ? () => nextExhibit(true) : null, signal);
 
   function posterSource(selected, thumbnail = false) {
     return `/plates/${selected}${thumbnail ? '-sm' : ''}.webp?v=${root.dataset.plateRevision}`;
@@ -195,7 +198,7 @@ export function mountViewer(root, exhibits, onSurface) {
     const next = new Image();
     next.src = posterSource(selected);
     try { await next.decode(); } catch { return; }
-    if (plate !== selected || renderer) return;
+    if (signal.aborted || plate !== selected || renderer) return;
     const outgoing = poster.cloneNode();
     poster.src = next.src;
     if (preference.matches || !poster.animate) return;
@@ -242,7 +245,7 @@ export function mountViewer(root, exhibits, onSurface) {
   function initialiseGL() {
     try {
       if (!surfaceWidth) measure(stage.clientWidth, stage.clientHeight);
-      const gl = canvas.getContext('webgl', {
+      gl = canvas.getContext('webgl', {
         alpha: true, depth: true, antialias: true, powerPreference: 'low-power'
       });
       if (!gl) {
@@ -269,11 +272,11 @@ export function mountViewer(root, exhibits, onSurface) {
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     fallback();
-  });
+  }, {signal});
   canvas.addEventListener('webglcontextrestored', () => {
     triedGL = false;
     syncVisibility();
-  });
+  }, {signal});
   preference.addEventListener('change', () => {
     gestures.cancel();
     orbit.reduced = preference.matches;
@@ -286,21 +289,38 @@ export function mountViewer(root, exhibits, onSurface) {
       if (renderer?.transitioning) renderer.setPlate(plate);
     }
     activityChanged();
-  });
+  }, {signal});
   window.addEventListener('blur', () => {
     if (gestures.held) {
       gestures.cancel();
       activityChanged();
     }
-  });
-  document.addEventListener('visibilitychange', syncVisibility);
-  new MutationObserver(schedule).observe(page, {attributes: true, attributeFilter: ['data-theme']});
-  new ResizeObserver(([entry]) => {
+  }, {signal});
+  document.addEventListener('visibilitychange', syncVisibility, {signal});
+  const themeObserver = new MutationObserver(schedule);
+  themeObserver.observe(page, {attributes: true, attributeFilter: ['data-theme']});
+  const resizeObserver = new ResizeObserver(([entry]) => {
     measure(entry.contentRect.width, entry.contentRect.height);
     schedule();
-  }).observe(stage);
-  new IntersectionObserver(([entry]) => {
+  });
+  resizeObserver.observe(stage);
+  const visibilityObserver = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     syncVisibility();
-  }).observe(stage);
+  });
+  visibilityObserver.observe(stage);
+
+  return () => {
+    lifetime.abort();
+    gestures.cancel();
+    themeObserver.disconnect();
+    resizeObserver.disconnect();
+    visibilityObserver.disconnect();
+    stopFrames();
+    clearTimeout(exhibitTimer);
+    clearTimeout(feedbackTimer);
+    disableWorker();
+    // Keep the final canvas visible until the outgoing page finishes fading.
+    return () => gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  };
 }

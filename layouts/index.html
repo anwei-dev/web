@@ -4,11 +4,6 @@
 {{ range $works.ByWeight }}
   {{ $exhibits = $exhibits | append (dict "plate" .Params.plate "title" .Title) }}
 {{ end }}
-<div class="dust" aria-hidden="true">
-  {{ range $n := seq 48 }}
-    <i style="--x:{{ mod (mul $n 37) 101 }}%;--y:{{ mod (mul $n (add $n 21)) 101 }}%"></i>
-  {{ end }}
-</div>
 <section class="stage" aria-label="本期展览">
 <div class="wrap stage-body">
 <div class="stage-copy"><p class="eyebrow"><b></b> 数字雕塑展 <span>/</span> VOL. 01</p><h1>光的<br><i>拓扑</i><span>.</span></h1>

@@ -1,5 +1,6 @@
 import { mountViewer } from './sculpture-viewer.js';
 import { mountParticles } from './particles.js';
+import { setupNavigation } from './page-navigation.js';
 
 function setupCollection(collection) {
   const cards = collection.querySelectorAll('.card');
@@ -18,11 +19,13 @@ function setupCollection(collection) {
   }
 }
 
-const collection = document.querySelector('#collection');
-if (collection) setupCollection(collection);
-const viewer = document.querySelector('[data-sculpture]');
-if (viewer) {
+const particles = mountParticles(document.querySelector('.dust'));
+setupNavigation(main => {
+  const collection = main.querySelector('#collection');
+  if (collection) setupCollection(collection);
+  particles.setStage(main.querySelector('.model-stage'));
+  const viewer = main.querySelector('[data-sculpture]');
+  if (!viewer) return;
   const exhibits = JSON.parse(viewer.dataset.exhibits || '[]');
-  const dust = document.querySelector('.dust');
-  mountViewer(viewer, exhibits, dust ? mountParticles(dust) : null);
-}
+  return mountViewer(viewer, exhibits, particles.updateSurface);
+}, particles.invalidate);

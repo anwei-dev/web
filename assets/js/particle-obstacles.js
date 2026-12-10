@@ -1,8 +1,7 @@
 import { ParticleMask } from './particle-mask.js';
 
 export function createObstacles(liveMask, wake) {
-  const stage = document.querySelector('.model-stage');
-  const surface = stage.querySelector('.model-surface'), poster = stage.querySelector('.model-poster');
+  let stage, surface, poster;
   const tile = document.createElement('canvas');
   const ink = tile.getContext('2d', {willReadFrequently: true});
   const pictures = new Map(), glyphs = new Map();
@@ -77,9 +76,12 @@ export function createObstacles(liveMask, wake) {
       }
     }
     for (const el of document.querySelectorAll('button,.cta,.brand i,.eyebrow b')) {
+      if (el.closest('[aria-hidden="true"]')) continue;
       const r = el.getBoundingClientRect();
       if (r.width && r.height) boxes.push(box(r));
     }
+    hero = null;
+    if (!stage) return;
     const r = stage.getBoundingClientRect(), side = Math.min(r.width, r.height);
     hero = {x: sx + r.left + (r.width - side) / 2, y: sy + r.top + (r.height - side) / 2, w: side, h: side};
     boxes.push(hero);
@@ -89,9 +91,19 @@ export function createObstacles(liveMask, wake) {
   function invalidate() { dirty = true; wake(); }
   const resize = new ResizeObserver(invalidate);
   resize.observe(document.body);
-  resize.observe(stage);
   const changes = new MutationObserver(invalidate);
-  changes.observe(stage, {childList: true});
+  function setStage(nextStage) {
+    if (stage) resize.unobserve(stage);
+    changes.disconnect();
+    stage = nextStage;
+    surface = stage?.querySelector('.model-surface');
+    poster = stage?.querySelector('.model-poster');
+    if (stage) {
+      resize.observe(stage);
+      changes.observe(stage, {childList: true});
+    }
+    invalidate();
+  }
   document.fonts?.addEventListener('loadingdone', invalidate);
   document.addEventListener('load', event => {
     if (event.target.tagName === 'IMG') { oldY = NaN; wake(); }
@@ -109,6 +121,7 @@ export function createObstacles(liveMask, wake) {
       oldX = sx;
       dirty = false;
     }
+    if (!hero) return true;
     const still = surface.hidden;
     hero.pending = still && (!poster.complete || !poster.naturalWidth);
     hero.mask = still ? pictureMask(poster) : liveMask;
@@ -148,7 +161,7 @@ export function createObstacles(liveMask, wake) {
     return hit.depth > 0;
   }
   function modelDistance(x, y) {
-    const m = hero.mask;
+    const m = hero?.mask;
     if (!m || !hero.w) return Infinity;
     const cell = hero.w / m.width;
     const u = (x-hero.x) / cell, v = (y-hero.y) / cell;
@@ -173,5 +186,5 @@ export function createObstacles(liveMask, wake) {
     }
     return false;
   }
-  return {view, contact, invalidate, slideOnModel, nearModel};
+  return {view, contact, invalidate, setStage, slideOnModel, nearModel};
 }

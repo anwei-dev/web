@@ -1,4 +1,4 @@
-export function bindGestures(root, orbit, invalidate, activityChanged, switchExhibit) {
+export function bindGestures(root, orbit, invalidate, activityChanged, switchExhibit, signal) {
   const stage = root.querySelector('.model-stage');
   const canvas = stage.querySelector('.model-surface');
   const grip = stage.querySelector('.model-grip');
@@ -95,8 +95,8 @@ export function bindGestures(root, orbit, invalidate, activityChanged, switchExh
     clearOuter();
     activityChanged();
   }
-  window.addEventListener('pointerup', finishOuter);
-  window.addEventListener('pointercancel', finishOuter);
+  window.addEventListener('pointerup', finishOuter, {signal});
+  window.addEventListener('pointercancel', finishOuter, {signal});
   surround.addEventListener('lostpointercapture', finishOuter);
 
   return {

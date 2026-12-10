@@ -327,8 +327,18 @@ export function mountParticles(layer) {
   }
   document.addEventListener('visibilitychange', reset);
   reduced.addEventListener('change', reset);
-  return (...pose) => {
-    silhouette.update(...pose);
-    if (reduced.matches) schedule();
+  return {
+    invalidate: obstacles.invalidate,
+    setStage(stage) {
+      lastX = window.scrollX;
+      lastY = window.scrollY;
+      nextLayout = performance.now() + 225;
+      for (const p of motes) p.path = null;
+      obstacles.setStage(stage);
+    },
+    updateSurface(...pose) {
+      silhouette.update(...pose);
+      if (reduced.matches) schedule();
+    }
   };
 }
