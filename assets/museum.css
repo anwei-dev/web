@@ -62,7 +62,8 @@ h1,h2,h3,p{margin-top:0}.stage h1{font-family:"Songti SC","Noto Serif CJK SC","S
 .model-feedback {
   position:absolute; bottom:3%; left:50%; transform:translateX(-50%);
   width:max-content; max-width:calc(100% - 24px); padding:7px 14px; border-radius:30px;
-  background:var(--button); color:var(--button-ink); text-align:center; font-size:13px;
+  background:var(--bg); background:color-mix(in srgb,var(--bg) 76%,transparent);
+  backdrop-filter:blur(6px); color:var(--copy); text-align:center; font-size:13px;
   pointer-events:none;
 }
 .model-feedback:empty { opacity:0; }

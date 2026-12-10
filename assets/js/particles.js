@@ -14,7 +14,7 @@ export function mountParticles(layer) {
     el.style.setProperty('--glint-delay', (-5.2 * Math.random()).toFixed(2) + 's');
     el.hidden = true;
     return {el, depth, size, radius: size * .15 + 1, x: 0, y: 0, vx: 0, vy: 0,
-      heading: Math.random() * Math.PI * 2, phase: Math.random() * Math.PI * 2, placed: false, shineUntil: 0};
+      attractionStarted: null, heading: Math.random() * Math.PI * 2, phase: Math.random() * Math.PI * 2, placed: false, shineUntil: 0};
   });
   let width = 0, height = 0, count = 0, frame = 0, lastTime = null;
   let lastX = window.scrollX, lastY = window.scrollY;
@@ -23,6 +23,8 @@ export function mountParticles(layer) {
   layer.classList.add('simulated');
   let cursor = null, press = null, timer = 0, gathering = false;
   const burstDuration = 1500, burstClearance = 320;
+  const attractionRadius = 320, attractionDuration = 1300;
+  const maxCursorSpeed = 1400;
   let lastScroll = -Infinity, nextLayout = 0, burstUntil = 0;
   const rays = document.createElement('span');
   rays.className = 'dust-rays';
@@ -43,9 +45,10 @@ export function mountParticles(layer) {
     if (e.pointerType !== 'mouse') return;
     const time = performance.now();
     const interval = Math.max(8, time - (cursor?.time ?? time));
-    const speed = delta => Math.max(-1400, Math.min(1400, delta * 1000 / interval));
-    cursor = {x:e.clientX, y:e.clientY, time,
-      vx:cursor ? speed(e.clientX - cursor.x) : 0, vy:cursor ? speed(e.clientY - cursor.y) : 0};
+    const vx = cursor ? (e.clientX - cursor.x) * 1000 / interval : 0;
+    const vy = cursor ? (e.clientY - cursor.y) * 1000 / interval : 0;
+    const limit = Math.max(1, Math.hypot(vx, vy) / maxCursorSpeed);
+    cursor = {x: e.clientX, y: e.clientY, time, vx: vx / limit, vy: vy / limit};
     if (press && !gathering && Math.hypot(cursor.x - press.x, cursor.y - press.y) > 5) cancelHold();
     if (gathering) {
       rays.style.transform = 'translate(' + cursor.x + 'px,' + cursor.y + 'px)';
@@ -55,7 +58,7 @@ export function mountParticles(layer) {
   window.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'mouse' || e.button !== 0) return;
     cancelHold();
-    cursor = press = {x: e.clientX, y: e.clientY};
+    cursor = press = {x: e.clientX, y: e.clientY, time: performance.now(), vx: 0, vy: 0};
     rays.style.transform = 'translate(' + cursor.x + 'px,' + cursor.y + 'px)';
     rays.classList.remove('releasing');
     rays.classList.add('charging');
@@ -85,7 +88,11 @@ export function mountParticles(layer) {
     cancelHold();
     schedule();
   });
-  function leave() { cursor = null; cancelHold(); }
+  function leave() {
+    cursor = null;
+    cancelHold();
+    for (const p of motes) p.attractionStarted = null;
+  }
   window.addEventListener('blur', leave);
   window.addEventListener('pointercancel', leave);
   window.addEventListener('pointerout', e => { if (!e.relatedTarget) leave(); });
@@ -116,6 +123,7 @@ export function mountParticles(layer) {
   }
 
   function place(p, sx, sy) {
+    p.attractionStarted = null;
     let best = -1;
     const spacing = Math.min(90, width / 7);
     for (let attempt = 0; attempt < 32; attempt++) {
@@ -143,6 +151,7 @@ export function mountParticles(layer) {
       const nx = horizontal ? sign : 0, ny = horizontal ? 0 : sign;
       if (obstacles.contact(x+sx, y+sy, p.radius, hit) ||
           obstacles.contact(x+sx+nx*p.size, y+sy+ny*p.size, p.radius, hit)) continue;
+      p.attractionStarted = null;
       p.x = x - nx * .6 * p.size;
       p.y = y - ny * .6 * p.size;
       p.heading = Math.atan2(ny, nx) + (Math.random() - .5) * .8;
@@ -160,7 +169,35 @@ export function mountParticles(layer) {
     p.retryAt = now + 250;
   }
 
-  function move(p, dt, now, sx, sy, dx, dy) {
+  function attractionField(now) {
+    if (!cursor || now <= burstUntil) return null;
+    const decay = Math.exp(-Math.max(0, now - cursor.time) / 110);
+    const vx = cursor.vx * decay, vy = cursor.vy * decay;
+    const speed = Math.hypot(vx, vy);
+    return {x: cursor.x, y: cursor.y, vx, vy, strength: 48 * (1 + speed / maxCursorSpeed)};
+  }
+
+  function attract(p, field, dt, now) {
+    if (!field) {
+      p.attractionStarted = null;
+      return;
+    }
+    const cx = field.x - p.x, cy = field.y - p.y;
+    const distance = Math.hypot(cx, cy);
+    if (distance >= attractionRadius) {
+      p.attractionStarted = null;
+      return;
+    }
+    // Continuous proximity consumes one attraction window, even when the cursor keeps moving.
+    if (p.attractionStarted === null) p.attractionStarted = now;
+    const remaining = 1 - (now - p.attractionStarted) / attractionDuration;
+    if (remaining <= 0) return;
+    const weight = dt * (1 - distance / attractionRadius) ** 2 * remaining;
+    p.vx += (cx * field.strength + field.vx * 4) * weight;
+    p.vy += (cy * field.strength + field.vy * 4) * weight;
+  }
+
+  function move(p, dt, now, sx, sy, dx, dy, field) {
     if (!p.placed) { place(p, sx, sy); if (!p.placed) return; }
     if (p.entering) {
       if (now >= p.retryAt) enterFromEdge(p, sx, sy, now);
@@ -191,16 +228,7 @@ export function mountParticles(layer) {
       p.vx += hx * pull;
       p.vy += hy * pull;
     }
-    if (cursor && now > burstUntil) {
-      const cx = cursor.x - p.x, cy = cursor.y - p.y, distance = Math.hypot(cx, cy);
-      const field = Math.max(0, 1 - distance / 320) ** 2;
-      const follow = dt * 4 * field * Math.exp(-Math.max(0, now - (cursor.time ?? 0)) / 110);
-      p.vx += (cursor.vx || 0) * follow;
-      p.vy += (cursor.vy || 0) * follow;
-      const pull = dt * 48 * field;
-      p.vx += cx * pull;
-      p.vy += cy * pull;
-    }
+    attract(p, field, dt, now);
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     if (p.x < -p.size || p.x > width + p.size) p.x = p.x < 0 ? width + p.radius : -p.radius;
@@ -266,6 +294,7 @@ export function mountParticles(layer) {
         (x,y) => obstacles.contact(x+sx, y+sy, 7, hit) || obstacles.nearModel(x+sx, y+sy, 24));
       nextLayout = now + 6000;
     }
+    const field = attractionField(now);
     for (let i = 0; i < count; i++) {
       const p = motes[i];
       const travel = Math.max(Math.abs(travelX + p.vx * dt), Math.abs(travelY + p.vy * dt));
@@ -273,7 +302,7 @@ export function mountParticles(layer) {
       const steps = clearing ? 1 : Math.min(24, Math.max(1, Math.ceil(travel / (1.5 * p.radius)), Math.ceil(dt * 60)));
       const stepX = travelX / steps, stepY = travelY / steps;
       for (let j = steps - 1; j >= 0; j--)
-        move(p, dt / steps, now, sx - j * stepX, sy - j * stepY, stepX, stepY);
+        move(p, dt / steps, now, sx - j * stepX, sy - j * stepY, stepX, stepY, field);
       if (!p.placed) continue;
       p.el.classList.toggle('contact', !reduced.matches && now < p.shineUntil);
       p.el.style.transform = 'translate3d(' + (p.x - p.size / 2).toFixed(2) + 'px,' + (p.y - p.size / 2).toFixed(2) + 'px,0)';

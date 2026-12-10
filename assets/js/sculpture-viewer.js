@@ -24,6 +24,7 @@ export function mountViewer(root, exhibits, onSurface) {
   let daylight = page.dataset.theme === 'dark' ? 0 : 1;
   let exhibitTimer = 0;
   let feedbackTimer = 0;
+  let feedbackAnimation = null;
   let queued = null;
   let worker = null;
   let workerURL = root.dataset.meshWorker;
@@ -48,6 +49,27 @@ export function mountViewer(root, exhibits, onSurface) {
     plate = root.dataset.sculpture = exhibit.plate;
     poster.alt = exhibit.title;
     if (!grip.hidden) labelGrip(!canvas.hidden);
+  }
+
+  function showFeedback(title) {
+    const opacity = Number(getComputedStyle(feedback).opacity);
+    const duration = morphSeconds * 1000;
+    clearTimeout(feedbackTimer);
+    feedbackAnimation?.cancel();
+    feedback.textContent = title;
+    if (!preference.matches && feedback.animate) {
+      feedbackAnimation = feedback.animate([
+        {opacity, easing: 'ease-out'},
+        {opacity: 1, offset: .06},
+        {opacity: 1, offset: .52, easing: 'ease-in-out'},
+        {opacity: 0}
+      ], {duration, fill: 'both'});
+    }
+    feedbackTimer = setTimeout(() => {
+      feedbackAnimation?.cancel();
+      feedbackAnimation = null;
+      feedback.textContent = '';
+    }, duration);
   }
 
   function measure(width, height) {
@@ -191,11 +213,7 @@ export function mountViewer(root, exhibits, onSurface) {
     const next = queued;
     queued = null;
     selectExhibit(next);
-    if (manual && feedback) {
-      clearTimeout(feedbackTimer);
-      feedback.textContent = `切换至「${next.title}」`;
-      feedbackTimer = setTimeout(() => { feedback.textContent = ''; }, morphSeconds * 1000);
-    }
+    if (manual && feedback) showFeedback(next.title);
     if (renderer) renderer.setPlate(plate, !orbit.reduced, next.mesh);
     else dissolvePoster(plate);
     activityChanged();
@@ -261,6 +279,7 @@ export function mountViewer(root, exhibits, onSurface) {
     orbit.reduced = preference.matches;
     stopFrames();
     if (orbit.reduced) {
+      feedbackAnimation?.cancel();
       orbit.stop();
       detail = detailLevels.length - 1;
       sizeBuffer();
