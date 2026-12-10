@@ -7,6 +7,7 @@ export function mountViewer(root, exhibits, onSurface) {
   const canvas = root.querySelector('.model-surface');
   const poster = root.querySelector('.model-poster');
   const grip = root.querySelector('.model-grip');
+  const feedback = root.querySelector('.model-feedback');
   const page = document.documentElement;
   const themeFadeMs = Number(getComputedStyle(page).getPropertyValue('--theme-fade-ms'));
   const canSwitch = exhibits.length > 1;
@@ -22,6 +23,7 @@ export function mountViewer(root, exhibits, onSurface) {
   let time = 0;
   let daylight = page.dataset.theme === 'dark' ? 0 : 1;
   let exhibitTimer = 0;
+  let feedbackTimer = 0;
   let queued = null;
   let worker = null;
   let workerURL = root.dataset.meshWorker;
@@ -29,7 +31,7 @@ export function mountViewer(root, exhibits, onSurface) {
   let detail = orbit.reduced ? detailLevels.length - 1 : 2;
   let sampleTime = 0, sampleFrames = 0, smoothTime = 0;
   let promoteAfter = 0;
-  const gestures = bindGestures(root, orbit, schedule, activityChanged, canSwitch ? nextExhibit : null);
+  const gestures = bindGestures(root, orbit, schedule, activityChanged, canSwitch ? () => nextExhibit(true) : null);
 
   function posterSource(selected, thumbnail = false) {
     return `/plates/${selected}${thumbnail ? '-sm' : ''}.webp?v=${root.dataset.plateRevision}`;
@@ -184,11 +186,16 @@ export function mountViewer(root, exhibits, onSurface) {
     fade.onfinish = () => outgoing.remove();
   }
 
-  function nextExhibit() {
+  function nextExhibit(manual = false) {
     if (!visible || document.hidden || gestures.held || !queued) return;
     const next = queued;
     queued = null;
     selectExhibit(next);
+    if (manual && feedback) {
+      clearTimeout(feedbackTimer);
+      feedback.textContent = `切换至「${next.title}」`;
+      feedbackTimer = setTimeout(() => { feedback.textContent = ''; }, morphSeconds * 1000);
+    }
     if (renderer) renderer.setPlate(plate, !orbit.reduced, next.mesh);
     else dissolvePoster(plate);
     activityChanged();

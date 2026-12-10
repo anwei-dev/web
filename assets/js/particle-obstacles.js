@@ -6,8 +6,6 @@ export function createObstacles(liveMask, wake) {
   const tile = document.createElement('canvas');
   const ink = tile.getContext('2d', {willReadFrequently: true});
   const pictures = new Map(), glyphs = new Map();
-  const imageBoxes = new WeakMap(), scaling = new Set();
-  const grid = document.querySelector('.grid');
   const range = document.createRange();
   let boxes = [], visible = [], hero;
   let dirty = true, oldY = NaN, oldX = NaN;
@@ -62,7 +60,7 @@ export function createObstacles(liveMask, wake) {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const el = node.parentElement;
-      if (!node.data.trim() || el.closest('script, style, [hidden], [aria-hidden="true"], button, .cta')) continue;
+      if (!node.data.trim() || el.closest('script, style, [hidden], [aria-hidden="true"], button, .cta, .model-feedback')) continue;
       if (el.closest('h1,h2')) {
         const style = getComputedStyle(el);
         let start = 0;
@@ -78,12 +76,9 @@ export function createObstacles(liveMask, wake) {
         for (const r of range.getClientRects()) if (r.width && r.height) boxes.push(box(r));
       }
     }
-    for (const el of document.querySelectorAll('button,.cta,.brand i,.eyebrow b,.frame img')) {
+    for (const el of document.querySelectorAll('button,.cta,.brand i,.eyebrow b')) {
       const r = el.getBoundingClientRect();
-      if (!r.width || !r.height) continue;
-      const b = box(r);
-      if (el.tagName === 'IMG') { b.img = el; imageBoxes.set(el, b); }
-      boxes.push(b);
+      if (r.width && r.height) boxes.push(box(r));
     }
     const r = stage.getBoundingClientRect(), side = Math.min(r.width, r.height);
     hero = {x: sx + r.left + (r.width - side) / 2, y: sy + r.top + (r.height - side) / 2, w: side, h: side};
@@ -96,31 +91,13 @@ export function createObstacles(liveMask, wake) {
   resize.observe(document.body);
   resize.observe(stage);
   const changes = new MutationObserver(invalidate);
-  changes.observe(grid, {subtree: true, attributes: true, attributeFilter: ['hidden']});
   changes.observe(stage, {childList: true});
   document.fonts?.addEventListener('loadingdone', invalidate);
   document.addEventListener('load', event => {
     if (event.target.tagName === 'IMG') { oldY = NaN; wake(); }
   }, true);
-  function imageBounds(img, sx, sy) {
-    const b = imageBoxes.get(img);
-    if (!b) return;
-    const r = img.getBoundingClientRect();
-    b.x = r.left + sx; b.y = r.top + sy; b.w = r.width; b.h = r.height;
-  }
-  grid.addEventListener('transitionrun', event => {
-    if (event.propertyName === 'transform' && imageBoxes.has(event.target)) scaling.add(event.target);
-  });
-  function finishScale(event) {
-    if (event.propertyName === 'transform' && scaling.delete(event.target))
-      imageBounds(event.target, window.scrollX, window.scrollY);
-  }
-  grid.addEventListener('transitionend', finishScale);
-  grid.addEventListener('transitioncancel', finishScale);
-
   function view(sx, sy, width, height) {
     if (dirty) measure(sx, sy);
-    for (const img of scaling) imageBounds(img, sx, sy);
     if (dirty || sy !== oldY || sx !== oldX) {
       visible = boxes.filter(b => b.y + b.h >= sy - 120 && b.y <= sy + height + 120
         && b.x + b.w >= sx - 120 && b.x <= sx + width + 120);

@@ -2,6 +2,7 @@
 {{ $preview := printf "/plates/%s-sm.webp?v=%v" $work.Params.plate site.Params.plateRevision }}
 <figure class="viewer {{ if .featured }}sculpture{{ else }}object-viewer{{ end }}" data-sculpture="{{ $work.Params.plate }}"
   data-plate-revision="{{ site.Params.plateRevision }}"
+  {{ with .exhibits }}data-exhibits="{{ . | jsonify }}"{{ end }}
   {{ if .featured }}{{ $worker := resources.Get "js/sculpture-worker.js" | js.Build (dict "targetPath" "js/sculpture-worker.js" "minify" true "target" "es2018") | fingerprint }}data-mesh-worker="{{ $worker.RelPermalink }}"{{ end }}>
   <div class="model-stage">
     <img class="model-poster" {{ if .featured }}hidden{{ else }}src="{{ $preview }}"{{ end }}
@@ -10,4 +11,5 @@
     <canvas class="model-surface" aria-hidden="true" hidden></canvas>
     <div class="model-grip" role="group" tabindex="0" hidden></div>
   </div>
+  {{ if .featured }}<figcaption class="model-feedback" role="status"></figcaption>{{ end }}
 </figure>

@@ -2,17 +2,9 @@ import { mountViewer } from './sculpture-viewer.js';
 import { mountParticles } from './particles.js';
 
 function setupCollection(collection) {
-  const cards = collection.querySelectorAll('.card[data-plate]');
+  const cards = collection.querySelectorAll('.card');
   const filters = collection.querySelectorAll('[data-series]');
   const counter = collection.querySelector('#count');
-  const openFromHash = () => {
-    if (location.hash === '#collection') collection.open = true;
-  };
-  openFromHash();
-  window.addEventListener('hashchange', openFromHash);
-  for (const link of document.querySelectorAll('[href="#collection"], [href="/#collection"]')) {
-    link.addEventListener('click', () => { collection.open = true; });
-  }
   for (const button of filters) {
     button.addEventListener('click', () => {
       for (const item of filters) item.setAttribute('aria-pressed', String(item === button));
@@ -24,13 +16,13 @@ function setupCollection(collection) {
       counter.textContent = count;
     });
   }
-  return Array.from(cards, card => ({plate: card.dataset.plate, title: card.querySelector('h3').textContent}));
 }
 
 const collection = document.querySelector('#collection');
-const exhibits = collection ? setupCollection(collection) : [];
+if (collection) setupCollection(collection);
 const viewer = document.querySelector('[data-sculpture]');
 if (viewer) {
+  const exhibits = JSON.parse(viewer.dataset.exhibits || '[]');
   const dust = document.querySelector('.dust');
   mountViewer(viewer, exhibits, dust ? mountParticles(dust) : null);
 }

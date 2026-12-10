@@ -6,14 +6,14 @@
 <script>{{ $theme.Content | safeJS }}</script>
 {{ $style := resources.Get "museum.css" | minify | fingerprint }}
 <link rel="stylesheet" href="{{ $style.RelPermalink }}">
-{{ if or .IsHome (eq .Section "works") }}
+{{ if or .IsHome (eq .Section "works") (eq .Layout "collection") }}
 {{ $script := resources.Get "js/museum.js" | js.Build (dict "targetPath" "js/museum.js" "minify" true "target" "es2018") | fingerprint }}
 <script defer src="{{ $script.RelPermalink }}"></script>
 {{ end }}
 </head><body>
 <a class="skip" href="#main">跳至内容</a>
 <header class="nav"><div class="wrap nav-inner"><a class="brand" href="/"><i aria-hidden="true"></i>余光场 <em>Afterlight</em></a>
-<nav aria-label="主导航"><a href="/#collection">藏品</a><a href="/#notes">手记</a>
+<nav aria-label="主导航"><a href="/collection/">藏品</a><a href="/#notes">手记</a>
 <button id="theme-toggle" class="theme-toggle" type="button" aria-label="切换到深色主题" hidden><i aria-hidden="true"></i><span class="theme-label">深色</span></button></nav></div></header>
 <main id="main">{{ block "main" . }}{{ end }}</main>
 <footer class="wrap"><a class="brand" href="/">余光场 <em>Afterlight</em></a><a href="#main">回到顶部 ↑</a></footer></body></html>
