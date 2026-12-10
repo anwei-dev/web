@@ -9,7 +9,7 @@ export function mountViewer(root, exhibits, onSurface) {
   const grip = root.querySelector('.model-grip');
   const page = document.documentElement;
   const themeFadeMs = Number(getComputedStyle(page).getPropertyValue('--theme-fade-ms'));
-  const plateQuery = new URL(poster.src).search;
+  const canSwitch = exhibits.length > 1;
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   const orbit = new SculptureOrbit();
   orbit.reduced = preference.matches;
@@ -29,7 +29,24 @@ export function mountViewer(root, exhibits, onSurface) {
   let detail = orbit.reduced ? detailLevels.length - 1 : 2;
   let sampleTime = 0, sampleFrames = 0, smoothTime = 0;
   let promoteAfter = 0;
-  const gestures = bindGestures(root, orbit, schedule, activityChanged);
+  const gestures = bindGestures(root, orbit, schedule, activityChanged, canSwitch ? nextExhibit : null);
+
+  function posterSource(selected, thumbnail = false) {
+    return `/plates/${selected}${thumbnail ? '-sm' : ''}.webp?v=${root.dataset.plateRevision}`;
+  }
+
+  function labelGrip(live) {
+    const controls = [];
+    if (live) controls.push('可拖动或用方向键旋转，Home 键复位');
+    if (canSwitch) controls.push('双击或按 Enter 键切换作品');
+    grip.setAttribute('aria-label', [poster.alt, ...controls].join('。') + '。');
+  }
+
+  function selectExhibit(exhibit) {
+    plate = root.dataset.sculpture = exhibit.plate;
+    poster.alt = exhibit.title;
+    if (!grip.hidden) labelGrip(!canvas.hidden);
+  }
 
   function measure(width, height) {
     if (!width || !height) return;
@@ -77,8 +94,10 @@ export function mountViewer(root, exhibits, onSurface) {
   }
 
   function setPresentation(live) {
-    canvas.hidden = grip.hidden = !live;
+    canvas.hidden = !live;
+    grip.hidden = !live && !canSwitch;
     poster.hidden = live;
+    if (!grip.hidden) labelGrip(live);
     if (live) stage.querySelectorAll('.outgoing-poster').forEach(img => img.remove());
   }
 
@@ -141,7 +160,7 @@ export function mountViewer(root, exhibits, onSurface) {
   function activityChanged() {
     clearTimeout(exhibitTimer);
     const active = visible && !document.hidden;
-    if (exhibits.length > 1 && active && !gestures.held) {
+    if (canSwitch && active && !gestures.held) {
       if (!queued) queueExhibit();
       exhibitTimer = setTimeout(nextExhibit, 8000 + Math.random() * 8000);
     }
@@ -150,7 +169,7 @@ export function mountViewer(root, exhibits, onSurface) {
 
   async function dissolvePoster(selected) {
     const next = new Image();
-    next.src = '/plates/' + selected + '.webp' + plateQuery;
+    next.src = posterSource(selected);
     try { await next.decode(); } catch { return; }
     if (plate !== selected || renderer) return;
     const outgoing = poster.cloneNode();
@@ -169,10 +188,7 @@ export function mountViewer(root, exhibits, onSurface) {
     if (!visible || document.hidden || gestures.held || !queued) return;
     const next = queued;
     queued = null;
-    plate = next.plate;
-    root.dataset.sculpture = plate;
-    poster.alt = next.title;
-    grip.setAttribute('aria-label', next.title + '，交互三维雕塑。可用方向键旋转，Home 键复位。');
+    selectExhibit(next);
     if (renderer) renderer.setPlate(plate, !orbit.reduced, next.mesh);
     else dissolvePoster(plate);
     activityChanged();
@@ -194,7 +210,7 @@ export function mountViewer(root, exhibits, onSurface) {
     gestures.cancel();
     stopFrames();
     setPresentation(false);
-    poster.src = '/plates/' + plate + '.webp' + plateQuery;
+    poster.src = posterSource(plate);
     activityChanged();
   }
 
@@ -217,6 +233,12 @@ export function mountViewer(root, exhibits, onSurface) {
       console.warn('三维展品已切换到静帧预览。', error);
       fallback();
     }
+  }
+
+  if (poster.hidden) {
+    if (exhibits.length) selectExhibit(exhibits[Math.floor(Math.random() * exhibits.length)]);
+    poster.src = posterSource(plate, true);
+    poster.hidden = false;
   }
 
   canvas.addEventListener('webglcontextlost', event => {

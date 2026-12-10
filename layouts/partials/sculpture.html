@@ -1,11 +1,13 @@
 {{ $work := .work }}
+{{ $preview := printf "/plates/%s-sm.webp?v=%v" $work.Params.plate site.Params.plateRevision }}
 <figure class="viewer {{ if .featured }}sculpture{{ else }}object-viewer{{ end }}" data-sculpture="{{ $work.Params.plate }}"
+  data-plate-revision="{{ site.Params.plateRevision }}"
   {{ if .featured }}{{ $worker := resources.Get "js/sculpture-worker.js" | js.Build (dict "targetPath" "js/sculpture-worker.js" "minify" true "target" "es2018") | fingerprint }}data-mesh-worker="{{ $worker.RelPermalink }}"{{ end }}>
   <div class="model-stage">
-    <img class="model-poster" src="/plates/{{ $work.Params.plate }}-sm.webp?v={{ site.Params.plateRevision }}"
+    <img class="model-poster" {{ if .featured }}hidden{{ else }}src="{{ $preview }}"{{ end }}
          width="576" height="576" alt="{{ $work.Title }}" fetchpriority="high" draggable="false">
+    {{ if .featured }}<noscript><img class="model-poster" src="{{ $preview }}" width="576" height="576" alt="{{ $work.Title }}"></noscript>{{ end }}
     <canvas class="model-surface" aria-hidden="true" hidden></canvas>
-    <div class="model-grip" role="group" tabindex="0" hidden
-         aria-label="{{ $work.Title }}，交互三维雕塑。可用方向键旋转，Home 键复位。"></div>
+    <div class="model-grip" role="group" tabindex="0" hidden></div>
   </div>
 </figure>
